@@ -1549,7 +1549,7 @@ await payWithPopup(d);
         )}
         {view === "bank" && isArtisan && <BankView token={token} flash={flash} fail={fail} onBack={() => setView("userProfile")} />}
         {view === "membership" && isArtisan && <MembershipView token={token} flash={flash} fail={fail} onBack={() => setView("userProfile")} onPaid={async () => { const me = await api("/api/auth/me", { token }); setUser(me.user); }} />}
-{view === "earnings" && isArtisan && <EarningsView token={token} fail={fail} onBack={() => setView("userProfile")} />}
+{view === "earnings" && isArtisan && <EarningsView token={token} flash={flash} fail={fail} onBack={() => setView("userProfile")} />}
         {view === "receipts" && <ReceiptsView key={receiptReq || "all"} token={token} flash={flash} fail={fail} requestId={receiptReq} onBack={() => setView(receiptReq ? "track" : "userProfile")} />}
         {view === "legal" && <LegalView user={user} token={token} onDeleted={logout} onBack={() => setView(legalBack)} />}
         {view === "myReviews" && (
@@ -3837,9 +3837,50 @@ function PayoutTiming() {
   );
 }
 
-function EarningsView({ token, fail, onBack }) {
+// Wallet: shows the artisan's balance and lets them withdraw to their bank account.
+function WalletSection({ wal, token, flash, fail, reload }) {
+  const [amt, setAmt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const min = wal.minWithdraw || 0;
+  const kobo = Math.round(Number(amt) * 100);
+  const ok = Number.isFinite(kobo) && kobo >= min && kobo <= wal.balance && !!wal.bank;
+  const wLabel = { REQUESTED: "Waiting for approval", PAID: "Paid", REJECTED: "Not approved", FAILED: "Failed, returned to wallet" };
+  async function withdraw() {
+    if (busy || !ok) return;
+    setBusy(true); setErr(null);
+    try { await api("/api/wallet/withdraw", { method: "POST", token, body: { amount: kobo } }); setAmt(""); flash("Withdrawal requested"); reload(); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  }
+  return (
+    <div style={{ margin: "0 0 14px" }}>
+      <div className="rcpt-sum" style={{ margin: "0 0 12px" }}>
+        <div className="rcpt-tot"><span>Wallet balance</span><b>{naira(wal.balance)}</b></div>
+      </div>
+      {wal.bank
+        ? <div className="tk-note" style={{ marginBottom: 10 }}>Withdrawals go to <b>{wal.bank.accountName}</b> · {wal.bank.bankName} ending {wal.bank.last4}</div>
+        : <div className="tk-note" style={{ marginBottom: 10 }}>Add your payout account under Payout account before you withdraw.</div>}
+      <input className="apl-in" inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ""))} placeholder={`Amount in naira (minimum ${naira(min)})`} />
+      {err && <div className="auth-err" style={{ marginTop: 10 }}>{err}</div>}
+      <button className="rf-go" style={{ marginTop: 12 }} disabled={!ok || busy} onClick={withdraw}>{busy ? "Requesting…" : "Withdraw to my bank"}</button>
+      <p className="apl-help">Withdrawals are checked and approved by VettedHands, then sent to your bank. After a bank change, withdrawals pause for 24 hours.</p>
+      {!!wal.withdrawals.length && <>
+        <h3 className="trk-sub" style={{ fontWeight: 700, color: "var(--ink)", margin: "14px 0 6px" }}>Withdrawals</h3>
+        <div className="cp-menu">{wal.withdrawals.map((w) => <div key={w.id} className="cp-row" style={{ cursor: "default" }}><div><b>{wLabel[w.status] || w.status}</b><span>{rcDate(w.paidAt || w.requestedAt)}{w.adminNote ? " · " + w.adminNote : ""}</span></div><b>{naira(w.amount)}</b></div>)}</div>
+      </>}
+      {!!wal.entries.length && <>
+        <h3 className="trk-sub" style={{ fontWeight: 700, color: "var(--ink)", margin: "14px 0 6px" }}>Wallet history</h3>
+        <div className="cp-menu">{wal.entries.slice(0, 20).map((e) => <div key={e.id} className="cp-row" style={{ cursor: "default" }}><div><b>{e.type === "JOB_CREDIT" ? "Job payment" : e.type === "WITHDRAWAL" ? "Withdrawal request" : e.type === "WITHDRAWAL_REVERSAL" ? "Returned to wallet" : "Adjustment"}</b><span>{rcDate(e.createdAt)}</span></div><b style={{ color: e.amount < 0 ? "var(--ink)" : "#1f6e56" }}>{e.amount < 0 ? "-" : "+"}{naira(Math.abs(e.amount))}</b></div>)}</div>
+      </>}
+    </div>
+  );
+}
+
+function EarningsView({ token, flash, fail, onBack }) {
   const [d, setD] = useState(null);
-  useEffect(() => { api("/api/payments/earnings", { token }).then(setD).catch((e) => { setD({ totals: {}, months: [], payments: [] }); fail(e); }); }, []);
+  const [wal, setWal] = useState(null);
+  const loadWallet = () => api("/api/wallet", { token }).then(setWal).catch(() => setWal(null));
+  useEffect(() => { api("/api/payments/earnings", { token }).then(setD).catch((e) => { setD({ totals: {}, months: [], payments: [] }); fail(e); }); loadWallet(); }, []);
   const back = <button className="nf-back" onClick={onBack} aria-label="Back"><ArrowLeft size={22} /></button>;
   if (!d) return <div className="screen hp">{back}<h1 className="trk-h">Earnings</h1><div className="sk sk-card" /><div className="sk sk-row" /><div className="sk sk-row" /></div>;
   const t = d.totals || {};
@@ -3850,7 +3891,7 @@ function EarningsView({ token, fail, onBack }) {
       {back}
       <h1 className="trk-h">Earnings</h1>
       <p className="trk-sub">What you have earned through VettedHands, after commission.</p>
-      <PayoutTiming />
+      {wal && wal.enabled ? <WalletSection wal={wal} token={token} flash={flash} fail={fail} reload={loadWallet} /> : <PayoutTiming />}
       <div className="rcpt-sum" style={{ margin: "0 0 14px" }}>
         <div><span>Paid out to you</span><b>{naira(t.paidKobo)}</b></div>
         <div><span>On its way or under review</span><b>{naira(t.pendingKobo)}</b></div>
