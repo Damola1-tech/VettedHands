@@ -6702,10 +6702,13 @@ function Style() {
         /* Short installed window: no home-bar gap to respect, and cards fade out softly at the bottom edge instead of being cut off */
         html.short { --sab:0px; }
         html.short .phone .bottomnav { bottom:10px; }
+        /* The installed window stops a little above the screen edge. Fade the content out under the nav so no cut-off cards show there. */
+        html.short .phone::after { content:""; position:absolute; left:0; right:0; bottom:0; height:40px; background:linear-gradient(to top, var(--bg) 0, var(--bg) 12px, rgba(245,240,228,0) 100%); pointer-events:none; z-index:19; }
       }
 
       @media (max-width: 480px) {
         html, body { background:#F5F0E4; }
+        html:has(.sp) { background:#0A3A2B; }
         .app { padding:0; min-height:0; position:fixed; top:0; left:0; right:0; bottom:0; height:auto; overflow:hidden; background:var(--bg); }
         html.kb .app { bottom:auto; height:var(--vvh); }
         .phone { max-width: 100%; min-height: 0; height: 100%; border-radius: 0; border: none; box-shadow: none; }
