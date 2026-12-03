@@ -218,7 +218,7 @@ async function api(path, { method = "GET", body, token } = {}) {
 /* ============ helpers ============ */
 const TRADES = { ELECTRICIAN: "Electrician", PLUMBER: "Plumber", TAILOR: "Tailor", PHONE_REPAIR: "Phone Repair", LAPTOP_REPAIR: "Laptop Repair", PAINTER: "Painter", CARPENTER: "Carpenter", CLEANER: "Cleaner" };
 const tradeLabel = (t) => TRADES[t] || String(t || "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-const NAV = [["dashboard", "Dashboard"], ["notifications", "Notifications"], ["applications", "Artisan Applications"],["artisans", "Artisans"], ["customers", "Customers"], ["requests", "Service Requests"], ["active", "Active Jobs"], ["completed", "Completed Jobs"], ["reviews", "Reviews"], ["blog", "Blog"], ["reports", "Reports"], ["payments", "Payments"], ["verification", "Verification"], ["waitlist", "Waitlist"], ["settings", "Settings"]];
+const NAV = [["dashboard", "Dashboard"], ["notifications", "Notifications"], ["applications", "Artisan Applications"],["artisans", "Artisans"], ["customers", "Customers"], ["requests", "Service Requests"], ["active", "Active Jobs"], ["completed", "Completed Jobs"], ["reviews", "Reviews"], ["blog", "Blog"], ["reports", "Reports"], ["payments", "Payments"], ["withdrawals", "Withdrawals"], ["verification", "Verification"], ["waitlist", "Waitlist"], ["settings", "Settings"]];
 const PAGES = NAV.map((n) => n[0]);
 const initials = (n = "") => n.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 const fmtDate = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -415,6 +415,7 @@ function Shell({ token, user, onLogout }) {
   else if (page === "blog") body = <BlogMod {...c} />;
   else if (page === "reports") body = <Reports {...c} />;
   else if (page === "payments") body = <Payments {...c} />;
+  else if (page === "withdrawals") body = <Withdrawals {...c} />;
   else if (page === "verification") body = <Verification {...c} />;
   else if (page === "waitlist") body = <Waitlist {...c} />;
   else body = <Settings {...c} user={user} />;
@@ -1193,6 +1194,57 @@ function ReportDetail({ token, id, flash, onChanged }) {
         {closed && <span className="soft">This report is closed.</span>}
       </div>
     </div>
+  );
+}
+
+/* ============ withdrawals (artisan wallets) ============ */
+const WD_STATUS = { REQUESTED: ["Waiting", "p-amber"], PAID: ["Paid", "p-green"], REJECTED: ["Rejected", "p-grey"], FAILED: ["Failed", "p-red"] };
+function Withdrawals({ token, flash }) {
+  const res = useFetch(token, "/api/admin/withdrawals");
+  const [busy, setBusy] = useState(false);
+  const [chip, setChip] = useState("REQUESTED");
+  const w = wait(res); if (w) return w;
+  const all = res.data.withdrawals;
+  const rows = all.filter((x) => chip === "all" || x.status === chip);
+  async function approve(x) {
+    if (busy) return;
+    if (!window.confirm(`Pay ${naira(x.amount)} to ${x.accountName || x.artisanProfile.user.name} (${x.bankName} ending ${x.accountLast4})? This sends the money from your payment account.`)) return;
+    setBusy(true);
+    try { await api(`/api/admin/withdrawals/${x.id}/approve`, { method: "POST", token }); flash("Payout sent"); res.reload(); }
+    catch (e) { flash(e.message); }
+    setBusy(false);
+  }
+  async function reject(x) {
+    if (busy) return;
+    const note = window.prompt("Reason for the artisan (the money goes back to their wallet)");
+    if (note === null) return;
+    setBusy(true);
+    try { await api(`/api/admin/withdrawals/${x.id}/reject`, { method: "POST", token, body: { note } }); flash("Rejected. Money returned to the wallet"); res.reload(); }
+    catch (e) { flash(e.message); }
+    setBusy(false);
+  }
+  const Card = ({ l, v, sub, tone }) => <div className={"stat" + (tone ? " " + tone : "")}><div className="stat-l">{l}</div><div className="stat-n" style={{ fontSize: 26 }}>{v}</div><div className="stat-s">{sub}</div></div>;
+  return (
+    <>
+      <Head title="Withdrawals" sub="Artisans asking to move money from their wallet to their bank" />
+      <div className="stats">
+        <Card l="Waiting for you" v={res.data.waiting} tone={res.data.waiting ? "amber" : ""} sub="Approve to send the payout" />
+        <Card l="Owed to artisans" v={naira(res.data.owedKobo)} sub="Total in all artisan wallets" />
+      </div>
+      <Chips value={chip} onChange={setChip} items={[["REQUESTED", "Waiting", all.filter((x) => x.status === "REQUESTED").length], ["PAID", "Paid", all.filter((x) => x.status === "PAID").length], ["REJECTED", "Rejected", all.filter((x) => x.status === "REJECTED").length], ["FAILED", "Failed", all.filter((x) => x.status === "FAILED").length], ["all", "All", all.length]]} />
+      <div className="tbl-wrap"><table>
+        <thead><tr><th>Artisan</th><th>Amount</th><th>Bank</th><th>Status</th><th>Requested</th><th></th></tr></thead>
+        <tbody>{rows.map((x) => { const [t, c] = WD_STATUS[x.status] || [x.status, "p-grey"]; return (
+          <tr key={x.id}>
+            <td><b>{x.artisanProfile.user.name}</b><div className="soft">{x.artisanProfile.user.email}</div></td>
+            <td><b>{naira(x.amount)}</b></td>
+            <td>{x.accountName}<div className="soft">{x.bankName} · {x.accountLast4}</div></td>
+            <td><span className={"pill " + c}>{t}</span>{x.adminNote && <div className="soft">{x.adminNote}</div>}</td>
+            <td>{ago(x.requestedAt)}</td>
+            <td>{x.status === "REQUESTED" && <div style={{ display: "flex", gap: 8 }}><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => approve(x)}>Approve and pay</button><button className="btn btn-danger btn-sm" disabled={busy} onClick={() => reject(x)}>Reject</button></div>}</td>
+          </tr>); })}</tbody>
+      </table>{!rows.length && <div className="empty">Nothing here.</div>}</div>
+    </>
   );
 }
 
