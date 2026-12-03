@@ -6708,6 +6708,12 @@ function Style() {
         html, body { background:#F5F0E4; }
         .app { padding:0; min-height:0; position:fixed; top:0; left:0; right:0; bottom:0; height:auto; overflow:hidden; background:var(--bg); }
         html.kb .app { bottom:auto; height:var(--vvh); }
+        /* Installed app (home screen): size the app to the full screen height instead of pinning it to bottom:0.
+           On iPhone the pinned bottom can stop short of the screen edge and leave a plain strip under the nav. */
+        @media (display-mode: standalone) {
+          .app { bottom:auto; height:100vh; }
+          html.kb .app { height:var(--vvh); }
+        }
         .phone { max-width: 100%; min-height: 0; height: 100%; border-radius: 0; border: none; box-shadow: none; }
         .bottomnav { padding-bottom: calc(8px + var(--sab, env(safe-area-inset-bottom))); }
         .topbar { padding-top: calc(16px + env(safe-area-inset-top)); }
