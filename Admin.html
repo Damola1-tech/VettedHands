@@ -218,7 +218,7 @@ async function api(path, { method = "GET", body, token } = {}) {
 /* ============ helpers ============ */
 const TRADES = { ELECTRICIAN: "Electrician", PLUMBER: "Plumber", TAILOR: "Tailor", PHONE_REPAIR: "Phone Repair", LAPTOP_REPAIR: "Laptop Repair", PAINTER: "Painter", CARPENTER: "Carpenter", CLEANER: "Cleaner" };
 const tradeLabel = (t) => TRADES[t] || String(t || "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-const NAV = [["dashboard", "Dashboard"], ["notifications", "Notifications"], ["applications", "Artisan Applications"],["artisans", "Artisans"], ["customers", "Customers"], ["requests", "Service Requests"], ["active", "Active Jobs"], ["completed", "Completed Jobs"], ["reviews", "Reviews"], ["blog", "Blog"], ["reports", "Reports"], ["payments", "Payments"], ["withdrawals", "Withdrawals"], ["verification", "Verification"], ["waitlist", "Waitlist"], ["settings", "Settings"]];
+const NAV = [["dashboard", "Dashboard"], ["notifications", "Notifications"], ["applications", "Artisan Applications"],["artisans", "Artisans"], ["customers", "Customers"], ["requests", "Service Requests"], ["active", "Active Jobs"], ["completed", "Completed Jobs"], ["reviews", "Reviews"], ["blog", "Blog"], ["reports", "Reports"], ["payments", "Payments"], ["withdrawals", "Withdrawals"], ["finance", "Finance"], ["verification", "Verification"], ["waitlist", "Waitlist"], ["settings", "Settings"]];
 const PAGES = NAV.map((n) => n[0]);
 const initials = (n = "") => n.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 const fmtDate = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -416,6 +416,7 @@ function Shell({ token, user, onLogout }) {
   else if (page === "reports") body = <Reports {...c} />;
   else if (page === "payments") body = <Payments {...c} />;
   else if (page === "withdrawals") body = <Withdrawals {...c} />;
+  else if (page === "finance") body = <Finance {...c} />;
   else if (page === "verification") body = <Verification {...c} />;
   else if (page === "waitlist") body = <Waitlist {...c} />;
   else body = <Settings {...c} user={user} />;
@@ -1214,6 +1215,14 @@ function Withdrawals({ token, flash }) {
     catch (e) { flash(e.message); }
     setBusy(false);
   }
+  async function toggleMode(on) {
+    if (busy) return;
+    if (on && !window.confirm("Turn the wallet ON?\n\nFrom now on, released payments are credited to artisan wallets instead of being paid to their banks. Only do this for testing, or once a licensed provider has approved holding funds.")) return;
+    setBusy(true);
+    try { await api("/api/admin/withdrawals/mode", { method: "PATCH", token, body: { on, confirm: on } }); flash(on ? "Wallet is on" : "Wallet is off"); res.reload(); }
+    catch (e) { flash(e.message); }
+    setBusy(false);
+  }
   async function reject(x) {
     if (busy) return;
     const note = window.prompt("Reason for the artisan (the money goes back to their wallet)");
@@ -1227,6 +1236,11 @@ function Withdrawals({ token, flash }) {
   return (
     <>
       <Head title="Withdrawals" sub="Artisans asking to move money from their wallet to their bank" />
+      <div className="stmt" style={{ marginBottom: 14 }}>
+        <b>Wallet is {res.data.walletMode ? "ON" : "OFF"}.</b> {res.data.walletMode ? "Released payments go into artisan wallets. Artisans withdraw from there." : "Released payments are paid straight to the artisan's bank. Artisans don't see a wallet."}{" "}
+        <button className={"btn btn-sm " + (res.data.walletMode ? "btn-danger" : "btn-primary")} disabled={busy} onClick={() => toggleMode(!res.data.walletMode)}>{res.data.walletMode ? "Turn wallet off" : "Turn wallet on"}</button>
+        <div className="soft" style={{ marginTop: 6 }}>Only turn it on for testing, or once a licensed provider has approved holding funds. It changes how every released payment is handled.</div>
+      </div>
       <div className="stats">
         <Card l="Waiting for you" v={res.data.waiting} tone={res.data.waiting ? "amber" : ""} sub="Approve to send the payout" />
         <Card l="Owed to artisans" v={naira(res.data.owedKobo)} sub="Total in all artisan wallets" />
@@ -1244,6 +1258,60 @@ function Withdrawals({ token, flash }) {
             <td>{x.status === "REQUESTED" && <div style={{ display: "flex", gap: 8 }}><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => approve(x)}>Approve and pay</button><button className="btn btn-danger btn-sm" disabled={busy} onClick={() => reject(x)}>Reject</button></div>}</td>
           </tr>); })}</tbody>
       </table>{!rows.length && <div className="empty">Nothing here.</div>}</div>
+    </>
+  );
+}
+
+/* ============ finance ============ */
+function Finance({ token, flash }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [from, setFrom] = useState(new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10));
+  const [to, setTo] = useState(today);
+  const res = useFetch(token, `/api/admin/finance?from=${from}&to=${to}`);
+  const [busy, setBusy] = useState(false);
+  async function csv() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`${API_BASE}/api/admin/finance?from=${from}&to=${to}&format=csv`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error("Could not download the report");
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a"); a.href = url; a.download = `vettedhands-finance-${from}-to-${to}.csv`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    } catch (e) { flash(e.message); }
+    setBusy(false);
+  }
+  const Card = ({ l, v, sub }) => <div className="stat"><div className="stat-l">{l}</div><div className="stat-n" style={{ fontSize: 26 }}>{v}</div><div className="stat-s">{sub}</div></div>;
+  const monthName = (m) => new Date(m + "-01T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const d = res.data;
+  return (
+    <>
+      <Head title="Finance" sub="Revenue, commission and refunds, ready for your accountant" />
+      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
+        <label className="soft">From <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="soft">To <input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label>
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={csv}>{busy ? "Preparing…" : "Download CSV"}</button>
+      </div>
+      {res.loading && !d && <div className="empty">Loading…</div>}
+      {res.error && <div className="empty">{res.error}</div>}
+      {d && <>
+        <div className="stats">
+          <Card l="Collected" v={naira(d.summary.collected)} sub="Paid by customers" />
+          <Card l="Commission earned" v={naira(d.summary.commission)} sub={`${d.summary.jobs} released job${d.summary.jobs === 1 ? "" : "s"}`} />
+          <Card l="Artisan share" v={naira(d.summary.artisanShare)} sub="Released to artisans" />
+          <Card l="Refunded" v={naira(d.summary.refunded)} sub="Back to customers" />
+          <Card l="Still held" v={naira(d.summary.held)} sub="Not yet released" />
+        </div>
+        <h3 style={{ margin: "18px 0 8px" }}>By month</h3>
+        <div className="tbl-wrap"><table>
+          <thead><tr><th>Month</th><th>Jobs</th><th>Collected</th><th>Refunded</th><th>Commission</th></tr></thead>
+          <tbody>{d.byMonth.map((m) => <tr key={m.month}><td><b>{monthName(m.month)}</b></td><td>{m.jobs}</td><td>{naira(m.collected)}</td><td>{naira(m.refunded)}</td><td><b>{naira(m.commission)}</b></td></tr>)}</tbody>
+        </table>{!d.byMonth.length && <div className="empty">No payments in this period.</div>}</div>
+        <h3 style={{ margin: "18px 0 8px" }}>By service</h3>
+        <div className="tbl-wrap"><table>
+          <thead><tr><th>Service</th><th>Jobs</th><th>Collected</th><th>Commission</th></tr></thead>
+          <tbody>{d.byTrade.map((t) => <tr key={t.trade}><td><b>{tradeLabel(t.trade)}</b></td><td>{t.jobs}</td><td>{naira(t.collected)}</td><td><b>{naira(t.commission)}</b></td></tr>)}</tbody>
+        </table>{!d.byTrade.length && <div className="empty">No released jobs in this period.</div>}</div>
+      </>}
     </>
   );
 }
