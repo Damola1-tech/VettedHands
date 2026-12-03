@@ -3855,8 +3855,10 @@ function WalletSection({ wal, token, flash, fail, reload }) {
   return (
     <div style={{ margin: "0 0 14px" }}>
       <div className="rcpt-sum" style={{ margin: "0 0 12px" }}>
-        <div className="rcpt-tot"><span>Wallet balance</span><b>{naira(wal.balance)}</b></div>
+        <div className="rcpt-tot"><span>Available to withdraw</span><b>{naira(wal.balance)}</b></div>
+        {wal.pending > 0 && <div><span>Waiting for approval</span><b>{naira(wal.pending)}</b></div>}
       </div>
+      {wal.pending > 0 && <p className="apl-help" style={{ marginTop: -4 }}>Money you asked to withdraw is set aside while VettedHands approves it. If it is not approved, it comes back to your available balance.</p>}
       {wal.bank
         ? <div className="tk-note" style={{ marginBottom: 10 }}>Withdrawals go to <b>{wal.bank.accountName}</b> · {wal.bank.bankName} ending {wal.bank.last4}</div>
         : <div className="tk-note" style={{ marginBottom: 10 }}>Add your payout account under Payout account before you withdraw.</div>}
