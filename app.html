@@ -49,7 +49,7 @@ function set(){var ae=document.activeElement,typing=!!ae&&(/^(INPUT|TEXTAREA|SEL
   // installed iPhone apps sometimes get a window a bit shorter than the screen, flag it so the nav can adjust
   var st=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
   var short=!kb&&st&&window.innerWidth<=480&&window.innerHeight>=window.innerWidth&&window.innerHeight<screen.height-8;
-  r.classList.toggle("short",short);
+  r.classList.toggle("short",short);}
 set();vv.addEventListener("resize",set);vv.addEventListener("scroll",set);document.addEventListener("focusin",function(){setTimeout(set,60);});document.addEventListener("focusout",function(){setTimeout(set,120);});})();
 </script>
 <style>
