@@ -6692,24 +6692,25 @@ function Style() {
         .phone { position:relative; }
         .content::after { content:""; display:block; flex:0 0 calc(96px + var(--sab, env(safe-area-inset-bottom))); }
         .content:has(+ .bottomnav--hide)::after { display:none; }
-        .phone .bottomnav { position:absolute; left:14px; right:14px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:20; padding:5px; gap:2px; background:rgba(255,255,255,.10); -webkit-backdrop-filter:blur(14px) saturate(1.9) brightness(1.04); backdrop-filter:blur(14px) saturate(1.9) brightness(1.04); border:1px solid rgba(255,255,255,.6); border-radius:999px; box-shadow:0 10px 26px -16px rgba(20,32,27,.35), inset 0 1px 0 rgba(255,255,255,.8), inset 0 -1px 0 rgba(255,255,255,.25); }
+        /* Floating pill, same idea as Focus Flow: solid brand green, icons only, the current tab is a white circle. */
+        .phone .bottomnav { position:absolute; left:50%; right:auto; transform:translateX(-50%); width:min(360px, calc(100% - 40px)); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:20; padding:7px 10px; gap:0; justify-content:space-between; background:var(--primary); -webkit-backdrop-filter:none; backdrop-filter:none; border:0; border-radius:999px; box-shadow:0 12px 30px -10px rgba(10,40,30,.55); }
         .phone .bottomnav--hide { display:none; }
-        .phone .nav-item { flex:1; flex-direction:row; align-items:center; justify-content:center; gap:7px; padding:11px 0; border-radius:999px; color:rgba(15,77,58,.72); font-size:13px; font-weight:700; transition:background .25s ease, color .2s ease, flex-grow .3s ease, transform .15s ease; }
-        .phone .nav-item > span:last-child { display:none; }
-        .phone .nav-item--active { flex:1.9; }
+        .phone .nav-item { flex:0 0 auto; width:50px; height:50px; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; border-radius:50%; color:rgba(255,255,255,.78); transition:background .2s ease, color .2s ease, transform .15s ease; }
+        .phone .nav-item > span:last-child { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+        .phone .nav-item--active { flex:0 0 auto; background:#fff; color:var(--primary); box-shadow:none; }
         .phone .nav-item--active > span:last-child { display:inline; }
-        .phone .nav-item:active { transform:scale(.94); }
-        .phone .nav-item--active { background:rgba(255,255,255,.55); color:#0F4D3A; box-shadow:0 4px 12px -6px rgba(20,32,27,.3), inset 0 1px 0 rgba(255,255,255,.9); }
+        .phone .nav-item:active { transform:scale(.92); }
         .phone .nav-item--active .nav-icon-wrap { animation:navPop .38s cubic-bezier(.3,1.6,.5,1); }
         @keyframes navPop { 0% { transform:scale(.8) translateY(2px); } 100% { transform:scale(1) translateY(0); } }
         .phone .nav-icon-wrap, .phone .nav-item--active .nav-icon-wrap { padding:0; background:none; border-radius:0; }
-        .phone .nav-badge { top:-6px; right:-10px; border:2px solid #fff; box-sizing:content-box; line-height:1.15; box-shadow:0 2px 4px rgba(20,32,27,.25); }
+        .phone .nav-badge { top:-6px; right:-8px; border:2px solid var(--primary); box-sizing:content-box; line-height:1.15; }
+        .phone .nav-item--active .nav-badge { border-color:#fff; }
+        /* Nothing is cut off behind or under the nav: the page fades out into the plain background before it reaches the pill. */
+        .content:has(+ .bottomnav:not(.bottomnav--hide)) { -webkit-mask-image:linear-gradient(to bottom, #000 0, #000 calc(100% - 110px - var(--sab, env(safe-area-inset-bottom))), transparent calc(100% - 70px - var(--sab, env(safe-area-inset-bottom)))); mask-image:linear-gradient(to bottom, #000 0, #000 calc(100% - 110px - var(--sab, env(safe-area-inset-bottom))), transparent calc(100% - 70px - var(--sab, env(safe-area-inset-bottom)))); }
         .toast { bottom:calc(100px + var(--sab, env(safe-area-inset-bottom))); }
-        /* Short installed window: no home-bar gap to respect, and cards fade out softly at the bottom edge instead of being cut off */
+        /* Short installed window: no home-bar gap to respect */
         html.short { --sab:0px; }
         html.short .phone .bottomnav { bottom:10px; }
-        /* The installed web view here is 47pt shorter than the screen (innerHeight 797 of 844), so anything below it is just page background. Keep the last 10px under the nav solid so no card edge shows there. */
-        html.short .phone::after { content:""; position:absolute; left:0; right:0; bottom:0; height:10px; background:var(--bg); pointer-events:none; z-index:19; }
       }
 
       @media (max-width: 480px) {
