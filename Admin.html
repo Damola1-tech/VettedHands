@@ -1204,14 +1204,24 @@ function Withdrawals({ token, flash }) {
   const res = useFetch(token, "/api/admin/withdrawals");
   const [busy, setBusy] = useState(false);
   const [chip, setChip] = useState("REQUESTED");
+  const [acct, setAcct] = useState({});
   const w = wait(res); if (w) return w;
   const all = res.data.withdrawals;
   const rows = all.filter((x) => chip === "all" || x.status === chip);
+  const manual = !!res.data.manualPayout;
+  async function showAcct(x) {
+    try { const a = await api(`/api/admin/withdrawals/${x.id}/account`, { token }); setAcct((m) => ({ ...m, [x.id]: a })); }
+    catch (e) { flash(e.message); }
+  }
   async function approve(x) {
     if (busy) return;
-    if (!window.confirm(`Pay ${naira(x.amount)} to ${x.accountName || x.artisanProfile.user.name} (${x.bankName} ending ${x.accountLast4})? This sends the money from your payment account.`)) return;
+    let reference;
+    if (manual) {
+      reference = window.prompt(`Send ${naira(x.amount)} from Moniepoint first, then enter the transfer reference (optional) and press OK to record it as paid.`);
+      if (reference === null) return;
+    } else if (!window.confirm(`Pay ${naira(x.amount)} to ${x.accountName || x.artisanProfile.user.name} (${x.bankName} ending ${x.accountLast4})? This sends the money from your payment account.`)) return;
     setBusy(true);
-    try { await api(`/api/admin/withdrawals/${x.id}/approve`, { method: "POST", token }); flash("Payout sent"); res.reload(); }
+    try { await api(`/api/admin/withdrawals/${x.id}/approve`, { method: "POST", token, body: { reference } }); flash(manual ? "Marked as paid" : "Payout sent"); res.reload(); }
     catch (e) { flash(e.message); }
     setBusy(false);
   }
@@ -1242,7 +1252,7 @@ function Withdrawals({ token, flash }) {
         <div className="soft" style={{ marginTop: 6 }}>Only turn it on for testing, or once a licensed provider has approved holding funds. It changes how every released payment is handled.</div>
       </div>
       <div className="stats">
-        <Card l="Waiting for you" v={res.data.waiting} tone={res.data.waiting ? "amber" : ""} sub="Approve to send the payout" />
+        <Card l="Waiting for you" v={res.data.waiting} tone={res.data.waiting ? "amber" : ""} sub={manual ? "Send from Moniepoint, then Mark paid" : "Approve to send the payout"} />
         <Card l="Owed to artisans" v={naira(res.data.owedKobo)} sub="Total in all artisan wallets" />
       </div>
       <Chips value={chip} onChange={setChip} items={[["REQUESTED", "Waiting", all.filter((x) => x.status === "REQUESTED").length], ["PAID", "Paid", all.filter((x) => x.status === "PAID").length], ["REJECTED", "Rejected", all.filter((x) => x.status === "REJECTED").length], ["FAILED", "Failed", all.filter((x) => x.status === "FAILED").length], ["all", "All", all.length]]} />
@@ -1252,10 +1262,10 @@ function Withdrawals({ token, flash }) {
           <tr key={x.id}>
             <td><b>{x.artisanProfile.user.name}</b><div className="soft">{x.artisanProfile.user.email}</div></td>
             <td><b>{naira(x.amount)}</b></td>
-            <td>{x.accountName}<div className="soft">{x.bankName} · {x.accountLast4}</div></td>
+            <td>{x.accountName}<div className="soft">{x.bankName} · {x.accountLast4}</div>{manual && x.status === "REQUESTED" && (acct[x.id] ? <div style={{ marginTop: 4 }}><b>{acct[x.id].accountNumber}</b><div className="soft">{acct[x.id].bankName}</div></div> : <button className="btn btn-sm" style={{ marginTop: 4 }} onClick={() => showAcct(x)}>Show account number</button>)}</td>
             <td><span className={"pill " + c}>{t}</span>{x.adminNote && <div className="soft">{x.adminNote}</div>}</td>
             <td>{ago(x.requestedAt)}</td>
-            <td>{x.status === "REQUESTED" && <div style={{ display: "flex", gap: 8 }}><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => approve(x)}>Approve and pay</button><button className="btn btn-danger btn-sm" disabled={busy} onClick={() => reject(x)}>Reject</button></div>}</td>
+            <td>{x.status === "REQUESTED" && <div style={{ display: "flex", gap: 8 }}><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => approve(x)}>{manual ? "Mark paid" : "Approve and pay"}</button><button className="btn btn-danger btn-sm" disabled={busy} onClick={() => reject(x)}>Reject</button></div>}</td>
           </tr>); })}</tbody>
       </table>{!rows.length && <div className="empty">Nothing here.</div>}</div>
     </>
