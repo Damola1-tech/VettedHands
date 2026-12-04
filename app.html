@@ -850,7 +850,13 @@ useEffect(() => {
   if (!ref) return;
   window.history.replaceState({}, "", window.location.pathname);
   setPayFx({ busy: true });
-  api(`/api/payments/${ref.startsWith("VHM_") ? "membership/" : ""}verify/${encodeURIComponent(ref)}`, { token })
+  // Bachs confirms by webhook a few seconds after the customer returns, so keep checking for ~40s.
+  const checkPaid = async (n) => {
+    const d = await api(`/api/payments/${ref.startsWith("VHM_") ? "membership/" : ""}verify/${encodeURIComponent(ref)}`, { token });
+    if (d.status === "PENDING" && n < 20) { await new Promise((r) => setTimeout(r, 2000)); return checkPaid(n + 1); }
+    return d;
+  };
+  checkPaid(0)
     .then(async (d) => {
       await loadRequests();
       if (d.status === "PAID") { setPayFx({ done: true, title: "Membership active", sub: "Your lower commission and member badge are on." }); api("/api/auth/me", { token }).then((m) => setUser(m.user)).catch(() => {}); }
