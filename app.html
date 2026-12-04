@@ -49,7 +49,11 @@ function set(){var ae=document.activeElement,typing=!!ae&&(/^(INPUT|TEXTAREA|SEL
   // installed iPhone apps sometimes get a window a bit shorter than the screen, flag it so the nav can adjust
   var st=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
   var short=!kb&&st&&window.innerWidth<=480&&window.innerHeight>=window.innerWidth&&window.innerHeight<screen.height-8;
-  r.classList.toggle("short",short);}
+  r.classList.toggle("short",short);
+  if(short&&!window.__vhdbg){window.__vhdbg=1;setTimeout(function(){try{function p(u){var e=document.createElement("div");e.style.cssText="position:fixed;left:0;top:0;width:1px;height:"+u+";visibility:hidden;pointer-events:none";document.body.appendChild(e);var h=e.offsetHeight;e.remove();return h;}
+    var sb=document.createElement("div");sb.style.cssText="position:fixed;left:0;right:0;bottom:0;height:env(safe-area-inset-bottom);visibility:hidden";document.body.appendChild(sb);var sab=sb.offsetHeight;sb.remove();
+    var t=["innerH="+innerHeight,"screenH="+screen.height,"availH="+screen.availHeight,"vvH="+Math.round(vv.height),"clientH="+r.clientHeight,"100vh="+p("100vh"),"100svh="+p("100svh"),"100lvh="+p("100lvh"),"100dvh="+p("100dvh"),"100%="+p("100%"),"safeBottom="+sab,"outerH="+outerHeight].join("  ");
+    var d=document.createElement("div");d.style.cssText="position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:2147483647;background:#000;color:#0f0;font:12px/1.5 monospace;padding:8px;border-radius:8px";d.textContent="TEST "+t+" (tap to close)";d.onclick=function(){d.remove();};document.body.appendChild(d);}catch(e){}},4000);}}
 set();vv.addEventListener("resize",set);vv.addEventListener("scroll",set);document.addEventListener("focusin",function(){setTimeout(set,60);});document.addEventListener("focusout",function(){setTimeout(set,120);});})();
 </script>
 <style>
@@ -6702,8 +6706,6 @@ function Style() {
         /* Short installed window: no home-bar gap to respect, and cards fade out softly at the bottom edge instead of being cut off */
         html.short { --sab:0px; }
         html.short .phone .bottomnav { bottom:10px; }
-        /* The installed window stops a little above the screen edge. Fade the content out under the nav so no cut-off cards show there. */
-        html.short .phone::after { content:""; position:absolute; left:0; right:0; bottom:0; height:40px; background:linear-gradient(to top, var(--bg) 0, var(--bg) 12px, rgba(245,240,228,0) 100%); pointer-events:none; z-index:19; }
       }
 
       @media (max-width: 480px) {
