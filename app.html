@@ -50,6 +50,8 @@ function set(){var ae=document.activeElement,typing=!!ae&&(/^(INPUT|TEXTAREA|SEL
   var st=window.navigator.standalone===true||(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
   var short=!kb&&st&&window.innerWidth<=480&&window.innerHeight>=window.innerWidth&&window.innerHeight<screen.height-8;
   r.classList.toggle("short",short);}
+(function(){var m=document.getElementById("themeColor"),last="",q=0;function tc(){q=0;if(!m||window.innerWidth>480)return;var c=document.querySelector(".sp")?"#0A3A2B":"#F5F0E4";if(c!==last){last=c;m.setAttribute("content",c);document.documentElement.style.backgroundColor=c;}}
+  function sch(){if(!q){q=1;requestAnimationFrame(tc);}}tc();new MutationObserver(sch).observe(document.documentElement,{childList:true,subtree:true});})();
 set();vv.addEventListener("resize",set);vv.addEventListener("scroll",set);document.addEventListener("focusin",function(){setTimeout(set,60);});document.addEventListener("focusout",function(){setTimeout(set,120);});})();
 </script>
 <style>
@@ -6693,7 +6695,7 @@ function Style() {
         .content::after { content:""; display:block; flex:0 0 calc(96px + var(--sab, env(safe-area-inset-bottom))); }
         .content:has(+ .bottomnav--hide)::after { display:none; }
         /* Floating pill, same idea as Focus Flow: solid brand green, icons only, the current tab is a white circle. */
-        .phone .bottomnav { position:absolute; left:50%; right:auto; transform:translateX(-50%); width:min(360px, calc(100% - 40px)); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:20; padding:7px 10px; gap:0; justify-content:space-between; background:var(--primary); -webkit-backdrop-filter:none; backdrop-filter:none; border:0; border-radius:999px; box-shadow:0 12px 30px -10px rgba(10,40,30,.55); }
+        .phone .bottomnav { position:absolute; left:50%; right:auto; transform:translateX(-50%); width:min(360px, calc(100% - 40px)); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:20; padding:7px 10px; gap:0; justify-content:space-between; background:var(--primary); -webkit-backdrop-filter:none; backdrop-filter:none; border:0; border-radius:999px; box-shadow:none; }
         .phone .bottomnav--hide { display:none; }
         .phone .nav-item { flex:0 0 auto; width:50px; height:50px; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0; border-radius:50%; color:rgba(255,255,255,.78); transition:background .2s ease, color .2s ease, transform .15s ease; }
         .phone .nav-item > span:last-child { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -6715,7 +6717,6 @@ function Style() {
 
       @media (max-width: 480px) {
         html, body { background:#F5F0E4; }
-        html:has(.sp) { background:#0A3A2B; }
         html:has(.sp) { background:#0A3A2B; }
         .app { padding:0; min-height:0; position:fixed; top:0; left:0; right:0; bottom:0; height:auto; overflow:hidden; background:var(--bg); }
         html.kb .app { bottom:auto; height:var(--vvh); }
