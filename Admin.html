@@ -479,8 +479,8 @@ function Dashboard({ statsRes, go }) {
 }
 
 const WL_DEFAULTS = {
-  customer: { subject: "You're on the list. VettedHands is almost ready", message: "Thank you for joining the VettedHands waitlist. You asked for a safer way to find people you can trust for a job in Ado-Ekiti, and that is exactly what we are building.\n\nHere is where we are: every artisan is checked before they appear on the platform, and we are finishing the last parts of the app. We have not opened yet. We will email you the moment we do, and you will be among the first to book.\n\nOne thing would help a lot. Do you know a good tailor, electrician, plumber, barber or phone repairer? Tell them to join the waitlist at vettedhands.com.ng/waitlist.html. The more good people we have on day one, the better your first job will go.\n\nThank you for waiting with us." },
-  artisan: { subject: "You're on the list. Tell one artisan you trust", message: "Thank you for joining the VettedHands waitlist as an artisan. We are getting ready to open in Ado-Ekiti, and we will message you before we do.\n\nWhen we open, customers will see your verified profile, your work and your reviews, and they will request you directly. We have not opened yet, so there is nothing you need to do today.\n\nOne small favour: send vettedhands.com.ng/waitlist.html to one other artisan you trust, such as a tailor, electrician, plumber, barber or phone repairer, so they can join the list too. A strong set of artisans at launch means more jobs for everyone on it.\n\nThank you for being early." },
+  customer: { subject: "You're on the list. VettedHands is almost ready", message: "Thank you for joining the VettedHands waitlist. You asked for a safer way to find people you can trust for a job in Ado-Ekiti, and that is exactly what we are building.\n\nHere is where we are: every artisan is checked before they appear on the platform, and we are finishing the last parts of the app. We have not opened yet. We will email you the moment we do, and you will be among the first to book.\n\nOne thing would help a lot. Do you know a good tailor, electrician, plumber, barber or phone repairer? Tell them to join the waitlist at vettedhands.com.ng/waitlist. The more good people we have on day one, the better your first job will go.\n\nThank you for waiting with us." },
+  artisan: { subject: "You're on the list. Tell one artisan you trust", message: "Thank you for joining the VettedHands waitlist as an artisan. We are getting ready to open in Ado-Ekiti, and we will message you before we do.\n\nWhen we open, customers will see your verified profile, your work and your reviews, and they will request you directly. We have not opened yet, so there is nothing you need to do today.\n\nOne small favour: send vettedhands.com.ng/waitlist to one other artisan you trust, such as a tailor, electrician, plumber, barber or phone repairer, so they can join the list too. A strong set of artisans at launch means more jobs for everyone on it.\n\nThank you for being early." },
 };
 function EmailList({ token, counts }) {
   const [aud, setAud] = useState("customer");
@@ -490,14 +490,18 @@ function EmailList({ token, counts }) {
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const n = aud === "all" ? counts.total : aud === "artisan" ? counts.artisans : counts.customers;
+  const [from, setFrom] = useState(1);
+  const [count, setCount] = useState("");
+  const total = aud === "all" ? counts.total : aud === "artisan" ? counts.artisans : counts.customers;
+  const start = Math.max(1, Math.floor(Number(from) || 1));
+  const n = Math.max(0, Math.min(300, count ? Math.floor(Number(count)) : total - start + 1, total - start + 1));
   function pick(a) { setAud(a); setAsk(false); setNote(""); if (WL_DEFAULTS[a]) { setSubject(WL_DEFAULTS[a].subject); setMessage(WL_DEFAULTS[a].message); } }
   async function send(test) {
     setBusy(true); setNote("");
     try {
-      const r = await api("/api/admin/waitlist/email", { method: "POST", token, body: { audience: aud, subject, message, test } });
+      const r = await api("/api/admin/waitlist/email", { method: "POST", token, body: { audience: aud, subject, message, test, offset: start - 1, limit: count ? Math.floor(Number(count)) : undefined } });
       setNote(test ? (r.ok ? "Test sent to " + r.to + ". Check your inbox and spam." : "The test did not send. Check the Brevo key on Render.") : "Sent to " + r.sent + " of " + r.total + (r.failed ? " (" + r.failed + " failed)" : "") + ".");
-      if (!test) setAsk(false);
+      if (!test) { setAsk(false); setFrom(start + r.total); setCount(""); }
     } catch (e) { setNote(e.message); }
     setBusy(false);
   }
@@ -509,7 +513,12 @@ function EmailList({ token, counts }) {
         <Chips items={[["customer", "Customers", counts.customers], ["artisan", "Artisans", counts.artisans], ["all", "Everyone", counts.total]]} value={aud} onChange={pick} />
         <input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} placeholder="Subject" style={{ padding: 10, borderRadius: 10, border: "1.5px solid #D9D2C2", font: "inherit" }} />
         <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={12} maxLength={3000} style={{ padding: 10, borderRadius: 10, border: "1.5px solid #D9D2C2", font: "inherit", lineHeight: 1.5 }} />
-        <div className="soft">Signed "The VettedHands team". Each person gets "Hi (first name)," on top and a "Visit VettedHands" button to the waitlist page. Blank lines make new paragraphs.</div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <label className="soft">Start at person # <input type="number" min={1} max={Math.max(1, total)} value={from} onChange={(e) => { setFrom(e.target.value); setAsk(false); }} style={{ width: 80, padding: 8, borderRadius: 10, border: "1.5px solid #D9D2C2", font: "inherit" }} /></label>
+          <label className="soft">How many <input type="number" min={1} max={300} placeholder="all left" value={count} onChange={(e) => { setCount(e.target.value); setAsk(false); }} style={{ width: 90, padding: 8, borderRadius: 10, border: "1.5px solid #D9D2C2", font: "inherit" }} /></label>
+          <span className="soft">{n ? `Sends to people ${start} to ${start + n - 1} of ${total}, oldest first.` : "Nobody left from that start number."}</span>
+        </div>
+        <div className="soft">Sent as a plain personal email from "Damola from VettedHands", signed Damola, with the link written out. Blank lines make new paragraphs. After each batch the start number moves on by itself.</div>
         {!ask ? <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button className="btn" disabled={busy} onClick={() => send(true)}>Send test to me</button>
           <button className="btn btn-primary" disabled={busy || !n} onClick={() => setAsk(true)}>Send to {n} {n === 1 ? "person" : "people"}</button>
