@@ -3626,6 +3626,16 @@ function plural2(n, w) { return `${n} ${w}${n === 1 ? "" : "s"}`; }
 
 const rcDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 const rcFee = (r) => (r.commission === Math.round(((r.amount - r.refundAmount) * r.commissionRate) / 100) ? `VettedHands commission (${r.commissionRate}%)` : "VettedHands commission (minimum fee)");
+const rcLab = (t) => (t.length > 40 ? t.slice(0, 39) + "…" : t);
+// One receipt per job: the price, each extra-work payment, any refund, and the commission, in one list.
+function rcLines(r) {
+  const art = r.side === "ARTISAN";
+  const items = r.items && r.items.length ? r.items : [{ label: "Agreed price", amount: r.amount }];
+  const out = items.map((it, i) => [i === 0 && art ? "Job price" : rcLab(it.label), naira(it.amount)]);
+  if (r.refundAmount > 0) out.push(["Refunded to customer", "-" + naira(r.refundAmount)]);
+  if (art) out.push([items.length > 1 ? "VettedHands commission" : rcFee(r), "-" + naira(r.commission)]);
+  return out;
+}
 let RECEIPTS_CACHE = null; // last list, so the screen opens instantly and refreshes behind
 
 // receipt is drawn straight on a canvas, no screenshot lib, so it saves sharp
@@ -3641,9 +3651,7 @@ async function receiptToBlob(r) {
   if (r.completion) rows.push(["Job type", (QT_COMPLETION[r.completion] || "") + (r.quantity ? " · " + r.quantity : "")]);
   rows.push([art ? "Customer" : "Artisan", art ? r.customerName : `${r.artisanName} · ${tradeLabel(r.trade)}`]);
   if (r.paidAt) rows.push(["Paid on", rcDate(r.paidAt)]);
-  const sum = [[art ? "Job price" : "Agreed price", naira(r.amount)]];
-  if (r.refundAmount > 0) sum.push(["Refunded to customer", "-" + naira(r.refundAmount)]);
-  if (art) sum.push([rcFee(r), "-" + naira(r.commission)]);
+  const sum = rcLines(r);
   const foot = `${art && r.bank && !r.toWallet ? `Sent to ${r.bank}. ` : ""}${art && r.toWallet ? "Added to your VettedHands wallet. " : ""}Payment reference ${r.reference}. ${art ? "" : "Your payment was held securely by VettedHands until the job was confirmed. "}Questions? ${SUPPORT_EMAIL}`;
 
   function wrap(ctx, text, maxW) {
@@ -3791,9 +3799,7 @@ function ReceiptsView({ token, flash, fail, onBack, requestId }) {
             {cur.paidAt && <div><dt>Paid on</dt><dd>{rcDate(cur.paidAt)}</dd></div>}
           </dl>
           <div className="rcpt-sum">
-            <div><span>{art ? "Job price" : "Agreed price"}</span><b>{naira(cur.amount)}</b></div>
-            {cur.refundAmount > 0 && <div><span>Refunded to customer</span><b>-{naira(cur.refundAmount)}</b></div>}
-            {art && <div><span>{rcFee(cur)}</span><b>-{naira(cur.commission)}</b></div>}
+            {rcLines(cur).map(([k, v]) => <div key={k + v}><span>{k}</span><b>{v}</b></div>)}
             <div className="rcpt-tot"><span>{art ? "You receive" : "Total paid"}</span><b>{naira(art ? cur.artisanPayout : paid)}</b></div>
           </div>
           <p className="rcpt-foot">{art && cur.bank && !cur.toWallet ? `Sent to ${cur.bank}. ` : ""}{art && cur.toWallet ? "Added to your VettedHands wallet. " : ""}Payment reference {cur.reference}. {art ? "" : "Your payment was held securely by VettedHands until the job was confirmed. "}Questions? {SUPPORT_EMAIL}</p>
