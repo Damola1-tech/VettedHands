@@ -219,7 +219,7 @@ async function api(path, { method = "GET", body, token } = {}) {
 /* ============ helpers ============ */
 const TRADES = { ELECTRICIAN: "Electrician", PLUMBER: "Plumber", TAILOR: "Tailor", PHONE_REPAIR: "Phone Repair", LAPTOP_REPAIR: "Laptop Repair", PAINTER: "Painter", CARPENTER: "Carpenter", CLEANER: "Cleaner" };
 const tradeLabel = (t) => TRADES[t] || String(t || "").toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-const NAV = [["dashboard", "Dashboard"], ["notifications", "Notifications"], ["applications", "Artisan Applications"],["artisans", "Artisans"], ["customers", "Customers"], ["requests", "Service Requests"], ["active", "Active Jobs"], ["completed", "Completed Jobs"], ["reviews", "Reviews"], ["blog", "Blog"], ["reports", "Reports"], ["payments", "Payments"], ["withdrawals", "Withdrawals"], ["finance", "Finance"], ["verification", "Verification"], ["waitlist", "Waitlist"], ["settings", "Settings"]];
+const NAV = [["dashboard", "Dashboard"], ["notifications", "Notifications"], ["applications", "Artisan Applications"],["artisans", "Artisans"], ["customers", "Customers"], ["requests", "Service Requests"], ["active", "Active Jobs"], ["completed", "Completed Jobs"], ["reviews", "Reviews"], ["blog", "Blog"], ["reports", "Reports"], ["suggestions", "Suggestions"], ["payments", "Payments"], ["withdrawals", "Withdrawals"], ["finance", "Finance"], ["verification", "Verification"], ["waitlist", "Waitlist"], ["settings", "Settings"]];
 const PAGES = NAV.map((n) => n[0]);
 const initials = (n = "") => n.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 const fmtDate = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -395,7 +395,7 @@ function Shell({ token, user, onLogout }) {
   const nf = useFetch(token, "/api/notifications");
   useEffect(() => { const id = setInterval(() => { if (!document.hidden) { nf.reload(); stats.reload(); } }, 15000); return () => clearInterval(id); }, []);
   const s = stats.data ? stats.data.stats : null;
-  const badge = { notifications: nf.data ? nf.data.unread : 0, applications: s ? s.pendingApplications : 0, reports: s ? s.openReports : 0, blog: s ? (s.pendingPosts || 0) : 0 };
+  const badge = { notifications: nf.data ? nf.data.unread : 0, applications: s ? s.pendingApplications : 0, reports: s ? s.openReports : 0, suggestions: s ? (s.newSuggestions || 0) : 0, blog: s ? (s.pendingPosts || 0) : 0 };
 
   function go(p, id = null) { setPage(p); setParam(id); setMenu(false); window.location.hash = "/" + p; window.scrollTo(0, 0); }
   function flash(m) { setToast(m); clearTimeout(window.__vhT); window.__vhT = setTimeout(() => setToast(null), 2800); }
@@ -420,6 +420,7 @@ function Shell({ token, user, onLogout }) {
   else if (page === "finance") body = <Finance {...c} />;
   else if (page === "verification") body = <Verification {...c} />;
   else if (page === "waitlist") body = <Waitlist {...c} />;
+  else if (page === "suggestions") body = <Suggestions {...c} />;
   else body = <Settings {...c} user={user} />;
 
   return (
@@ -561,8 +562,48 @@ function Waitlist({ token }) {
   );
 }
 
+/* ============ suggestions ============ */
+function Suggestions({ token, flash }) {
+  const [st, setSt] = useState("NEW");
+  const res = useFetch(token, "/api/suggestions/admin?status=" + st);
+  const [busy, setBusy] = useState(false);
+  const w = wait(res); if (w) return w;
+  const { items, counts } = res.data;
+  const catName = { IDEA: "Idea", PROBLEM: "Problem", OTHER: "Other" };
+  async function setStatus(x, status) {
+    if (busy) return;
+    setBusy(true);
+    try { await api("/api/suggestions/admin/" + x.id, { method: "PATCH", token, body: { status } }); res.reload(); }
+    catch (e) { flash && flash(e.message); }
+    setBusy(false);
+  }
+  return (
+    <>
+      <Head title="Suggestions" sub="What customers and artisans tell us in the app"
+        right={<button className="btn" onClick={() => downloadCsv([["Date", "Name", "Email", "Role", "Type", "Status", "Message"], ...items.map((x) => [fmtDateLong(x.createdAt), x.name, x.email, x.role, catName[x.category] || x.category, x.status, x.message])], "suggestions.csv")}>Download CSV</button>} />
+      <Chips items={[["NEW", "New", counts.NEW], ["READ", "Read", counts.READ], ["DONE", "Done", counts.DONE], ["ALL", "All", counts.NEW + counts.READ + counts.DONE]]} value={st} onChange={setSt} />
+      {items.length === 0 && <div className="stmt">Nothing here yet.</div>}
+      {items.map((x) => (
+        <div className="stmt" key={x.id} style={{ marginBottom: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <b>{x.name} <span className="soft">· {x.role === "ARTISAN" ? "Artisan" : "Customer"} · {x.email}</span></b>
+            <span className="soft">{catName[x.category] || x.category} · {ago(x.createdAt)}</span>
+          </div>
+          <div style={{ margin: "8px 0 10px", whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{x.message}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {x.status !== "READ" && <button className="btn btn-sm" disabled={busy} onClick={() => setStatus(x, "READ")}>Mark read</button>}
+            {x.status !== "DONE" && <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setStatus(x, "DONE")}>Mark done</button>}
+            {x.status !== "NEW" && <button className="btn btn-sm" disabled={busy} onClick={() => setStatus(x, "NEW")}>Mark new</button>}
+            <a className="btn btn-sm" href={"mailto:" + x.email + "?subject=" + encodeURIComponent("Your VettedHands suggestion")}>Reply by email</a>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /* ============ notifications ============ */
-const ADMIN_GO = { ADMIN_NEW_APP: "applications", ADMIN_APP_REPLY: "applications", ADMIN_NEW_REPORT: "reports", ADMIN_NEW_POST: "blog", ADMIN_POST_REPORTED: "blog" };
+const ADMIN_GO = { SUGGESTION: "suggestions", ADMIN_NEW_APP: "applications", ADMIN_APP_REPLY: "applications", ADMIN_NEW_REPORT: "reports", ADMIN_NEW_POST: "blog", ADMIN_POST_REPORTED: "blog" };
 function urlB64ToUint8(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
