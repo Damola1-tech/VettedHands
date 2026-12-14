@@ -1543,7 +1543,7 @@ await payWithPopup(d);
             onGoReviews={() => setView("myReviews")}
             onBecomeArtisan={() => setApplyOpen(true)}
             onReceipts={() => { setReceiptReq(null); setView("receipts"); }}
-            onHelp={() => setView("help")}
+            onHelp={() => setView("help")} onSuggest={() => setView("suggest")}
             onPrivacy={() => { setLegalBack("userProfile"); setView("legal"); }}
             onLogout={logout} />
         )}
@@ -1555,12 +1555,13 @@ await payWithPopup(d);
           <ArtisanOwnProfile user={user} requests={requests} myReviews={myReviews} onEmailPref={setEmailOptOut} pushOn={pushOn} onPushToggle={togglePush}
             onEditProfile={() => setView("editProfile")} onBank={() => setView("bank")} onMembership={() => setView("membership")} onEarnings={() => setView("earnings")} onReceipts={() => { setReceiptReq(null); setView("receipts"); }}
             onAddPhoto={addArtisanPhoto} onRemovePhoto={removeArtisanPhoto}
-            onTrackRecord={() => setView("trackRecord")} onHelp={() => setView("help")} onPrivacy={() => { setLegalBack("userProfile"); setView("legal"); }} onLogout={logout} />
+            onTrackRecord={() => setView("trackRecord")} onHelp={() => setView("help")} onSuggest={() => setView("suggest")} onPrivacy={() => { setLegalBack("userProfile"); setView("legal"); }} onLogout={logout} />
         )}
         {view === "bank" && isArtisan && <BankView token={token} flash={flash} fail={fail} onBack={() => setView("userProfile")} />}
         {view === "membership" && isArtisan && <MembershipView token={token} flash={flash} fail={fail} onBack={() => setView("userProfile")} onPaid={async () => { const me = await api("/api/auth/me", { token }); setUser(me.user); }} />}
 {view === "earnings" && isArtisan && <EarningsView token={token} flash={flash} fail={fail} onBack={() => setView("userProfile")} />}
         {view === "receipts" && <ReceiptsView key={receiptReq || "all"} token={token} flash={flash} fail={fail} requestId={receiptReq} onBack={() => setView(receiptReq ? "track" : "userProfile")} />}
+        {view === "suggest" && <SuggestionView token={token} flash={flash} fail={fail} onBack={() => setView("userProfile")} />}
         {view === "legal" && <LegalView user={user} token={token} onDeleted={logout} onBack={() => setView(legalBack)} />}
         {view === "myReviews" && (
           <MyReviewsView requests={requests} user={user} onBack={() => setView("userProfile")}
@@ -3294,7 +3295,7 @@ function MyReviewsView({ requests, user, onBack, onReview, onOpen }) {
 }
 
 /* ---------------- Customer profile ---------------- */
-function CustomerProfileView({ user, requests, application, onGoRequests, onGoReviews, onBecomeArtisan, onHelp, onPrivacy, onLogout, onEmailPref, onReceipts, pushOn, onPushToggle }) {
+function CustomerProfileView({ user, requests, application, onGoRequests, onGoReviews, onBecomeArtisan, onHelp, onPrivacy, onLogout, onEmailPref, onReceipts, onSuggest, pushOn, onPushToggle }) {
   const active = requests.filter((r) => ["PENDING", "ACCEPTED", "CONFIRMED"].includes(r.status)).length;
   const completed = requests.filter((r) => r.status === "COMPLETED").length;
   const reviewed = requests.filter((r) => r.status === "COMPLETED" && r.rating).length;
@@ -3306,6 +3307,7 @@ function CustomerProfileView({ user, requests, application, onGoRequests, onGoRe
     [Bell, "Push alerts", pushOn ? "On. Tap to turn off" : "Off. Tap to turn on", onPushToggle],
     [Bell, "Email alerts", user.emailOptOut ? "Off. Tap to turn on" : "On. Tap to turn off", () => onEmailPref(!user.emailOptOut)],
     [Receipt, "Receipts", "Your payment receipts, saved here", onReceipts],
+    [MessageCircle, "Suggestion box", "Tell the team what to improve", onSuggest],
     [HelpCircle, "Help and support", "Answers, badges and how to reach us", onHelp],
     [ShieldCheck, "Privacy and terms", "Your data, terms, delete your account", onPrivacy],
   ];
@@ -3502,7 +3504,7 @@ function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, 
   );
 }
 
-function ArtisanOwnProfile({ user, requests, myReviews, onAddPhoto, onRemovePhoto, onTrackRecord, onHelp, onPrivacy, onLogout, onEmailPref, onEditProfile, onBank, onMembership, onReceipts, onEarnings, pushOn, onPushToggle }) {
+function ArtisanOwnProfile({ user, requests, myReviews, onAddPhoto, onRemovePhoto, onTrackRecord, onHelp, onPrivacy, onLogout, onEmailPref, onEditProfile, onBank, onMembership, onReceipts, onSuggest, onEarnings, pushOn, onPushToggle }) {
   const ap = user.artisanProfile;
   const rs = repeatStats(requests, user.id);
   const photos = ap.photos || [];
@@ -3538,6 +3540,7 @@ function ArtisanOwnProfile({ user, requests, myReviews, onAddPhoto, onRemovePhot
         <button className="ao-row" onClick={onReceipts}><Receipt size={22} /><span>Receipts</span><ChevronRight size={18} /></button>
         <button className="ao-row" onClick={onPushToggle}><Bell size={22} /><span>Push alerts: {pushOn ? "On" : "Off"}</span><ChevronRight size={18} /></button>
         <button className="ao-row" onClick={() => onEmailPref(!user.emailOptOut)}><Bell size={22} /><span>Email alerts: {user.emailOptOut ? "Off" : "On"}</span><ChevronRight size={18} /></button>
+        <button className="ao-row" onClick={onSuggest}><MessageCircle size={22} /><span>Suggestion box</span><ChevronRight size={18} /></button>
         <button className="ao-row" onClick={onHelp}><HelpCircle size={22} /><span>Help and support</span><ChevronRight size={18} /></button>
         <button className="ao-row" onClick={onPrivacy}><ShieldCheck size={22} /><span>Privacy and terms</span><ChevronRight size={18} /></button>
       </div>
@@ -3732,6 +3735,45 @@ async function receiptToBlob(r) {
   const ctx = cv.getContext("2d"); ctx.scale(S, S);
   paint(ctx, H);
   return await new Promise((res) => cv.toBlob(res, "image/png"));
+}
+
+/* ---------------- Suggestion box ---------------- */
+function SuggestionView({ token, flash, fail, onBack }) {
+  const [cat, setCat] = useState("IDEA");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  async function send() {
+    if (busy) return;
+    if (msg.trim().length < 5) { fail("Please write a little more."); return; }
+    setBusy(true);
+    try { await api("/api/suggestions", { method: "POST", token, body: { category: cat, message: msg.trim() } }); setDone(true); setMsg(""); }
+    catch (e) { fail(e); }
+    setBusy(false);
+  }
+  const back = <button className="nf-back" onClick={onBack} aria-label="Back"><ArrowLeft size={22} /></button>;
+  if (done) return (
+    <div className="screen hp">{back}
+      <h1 className="trk-h">Thank you</h1>
+      <p style={{ color: "var(--ink-soft)", lineHeight: 1.5 }}>We got your message and the team will read it. Every idea helps us make VettedHands better for you.</p>
+      <button className="qt-btn" onClick={() => setDone(false)}>Send another</button>
+      <button className="sg-x" onClick={onBack}>Back to profile</button>
+    </div>
+  );
+  return (
+    <div className="screen hp">{back}
+      <h1 className="trk-h">Suggestion box</h1>
+      <p style={{ color: "var(--ink-soft)", lineHeight: 1.5, margin: "0 0 14px" }}>Tell us what would make VettedHands better, or what is not working. The team reads every message.</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+        {[["IDEA", "An idea"], ["PROBLEM", "A problem"], ["OTHER", "Other"]].map(([k, t]) => (
+          <button key={k} type="button" className="chip" style={cat === k ? { background: "var(--primary)", color: "#fff", borderColor: "var(--primary)" } : null} onClick={() => setCat(k)}>{t}</button>
+        ))}
+      </div>
+      <textarea className="apl-in" rows={7} maxLength={2000} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Write your suggestion here…" />
+      <div style={{ fontSize: 12, color: "var(--ink-soft)", textAlign: "right", margin: "6px 2px 0" }}>{msg.length}/2000</div>
+      <button className="qt-btn" disabled={busy} onClick={send}>{busy ? "Sending…" : "Send suggestion"}</button>
+    </div>
+  );
 }
 
 function ReceiptsView({ token, flash, fail, onBack, requestId }) {
@@ -6704,18 +6746,18 @@ function Style() {
         .phone { position:relative; }
         .content::after { content:""; display:block; flex:0 0 calc(100px + var(--sab, env(safe-area-inset-bottom))); }
         .content:has(+ .bottomnav--hide)::after { display:none; }
-        /* Glass pill with a label under every icon, so a new user always knows what each tab is. */
-        .phone .bottomnav { position:absolute; left:50%; right:auto; transform:translateX(-50%); width:min(380px, calc(100% - 28px)); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:20; padding:6px; gap:2px; justify-content:space-between; background:rgba(255,255,255,.66); -webkit-backdrop-filter:blur(22px) saturate(1.8); backdrop-filter:blur(22px) saturate(1.8); border:1px solid rgba(255,255,255,.75); border-radius:26px; box-shadow:0 8px 24px rgba(15,77,58,.14), inset 0 1px 0 rgba(255,255,255,.9); }
+        /* Glass pill. Icons only; the tab you tap slides open and shows its name. */
+        .phone .bottomnav { position:absolute; left:50%; right:auto; transform:translateX(-50%); width:min(380px, calc(100% - 28px)); bottom:calc(10px + env(safe-area-inset-bottom)); z-index:20; padding:7px 9px; gap:2px; justify-content:space-between; align-items:center; background:rgba(255,255,255,.62); -webkit-backdrop-filter:blur(22px) saturate(1.8); backdrop-filter:blur(22px) saturate(1.8); border:1px solid rgba(255,255,255,.75); border-radius:999px; box-shadow:0 8px 24px rgba(15,77,58,.14), inset 0 1px 0 rgba(255,255,255,.9); }
         .phone .bottomnav--hide { display:none; }
-        .phone .nav-item { flex:1 1 0; min-width:0; height:56px; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0 2px; border-radius:20px; color:var(--ink-soft); font-size:11px; font-weight:600; letter-spacing:.01em; transition:background .2s ease, color .2s ease, transform .15s ease; }
-        .phone .nav-item > span:last-child { position:static; width:auto; height:auto; overflow:visible; clip:auto; line-height:1; }
-        .phone .nav-item--active { background:rgba(15,77,58,.12); color:var(--primary); font-weight:700; }
-        .phone .nav-item:active { transform:scale(.94); }
+        .phone .nav-item { flex:0 0 auto; height:50px; min-width:50px; flex-direction:row; align-items:center; justify-content:center; gap:0; padding:0 13px; border-radius:999px; color:var(--ink-soft); font-size:14px; font-weight:700; transition:background .3s ease, color .3s ease, transform .15s ease; }
+        .phone .nav-item > span:last-child { display:inline-block; max-width:0; opacity:0; margin-left:0; overflow:hidden; white-space:nowrap; position:static; width:auto; height:auto; clip:auto; line-height:1; transition:max-width .38s cubic-bezier(.3,.9,.3,1), opacity .25s ease .05s, margin-left .38s cubic-bezier(.3,.9,.3,1); }
+        .phone .nav-item--active { background:rgba(15,77,58,.13); color:var(--primary); }
+        .phone .nav-item--active > span:last-child { max-width:96px; opacity:1; margin-left:8px; }
+        .phone .nav-item:active { transform:scale(.93); }
         .phone .nav-item--active .nav-icon-wrap { animation:navPop .38s cubic-bezier(.3,1.6,.5,1); }
         @keyframes navPop { 0% { transform:scale(.8) translateY(2px); } 100% { transform:scale(1) translateY(0); } }
         .phone .nav-icon-wrap, .phone .nav-item--active .nav-icon-wrap { padding:0; background:none; border-radius:0; }
         .phone .nav-badge { top:-6px; right:-9px; border:2px solid #fff; box-sizing:content-box; line-height:1.15; }
-        .phone .nav-item--active .nav-badge { border-color:#fff; }
         .toast { bottom:calc(100px + var(--sab, env(safe-area-inset-bottom))); }
         /* Short installed window: no home-bar gap to respect */
         html.short { --sab:0px; }
