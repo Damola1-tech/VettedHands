@@ -75,7 +75,8 @@ window.addEventListener("load",function(){s();setInterval(s,1000)})})();
 </head>
 <body>
 <noscript><h1>VettedHands: verified artisans in Nigeria</h1><p>Find verified electricians, plumbers, tailors, barbers and phone repairers. Pay through the app and your money is held safely until the job is done. Starting in Ado-Ekiti.</p><p><a href="online-artisan-marketplace-nigeria.html">Online marketplace for artisans</a> · <a href="find-artisans-ado-ekiti.html">Services in Ado-Ekiti</a> · <a href="how-it-works.html">How it works</a> · <a href="about.html">About</a> · <a href="waitlist.html">Join the waitlist</a></p></noscript>
-<div id="root"><div class="sp"><div class="sp-mark"><img src="icon-192.png" alt="" width="92" height="92"></div><div class="sp-name">VettedHands</div><div class="sp-tag">Trusted artisans, close to campus</div><div class="sp-bar"><i></i></div></div></div>
+<div id="root"><div class="sp"><div class="sp-mark"><img src="icon-192.png" alt="" width="92" height="92"></div><div class="sp-name">VettedHands</div><div class="sp-tag">Verified artisans in Ado-Ekiti</div><div class="sp-bar"><i></i></div></div></div>
+<script>try{if(/[?&]reference=/.test(location.search)){var t=document.querySelector(".sp-tag");if(t)t.textContent="Confirming your payment…";}}catch(e){}</script>
 
 <script type="text/babel" data-presets="react">
 const { useState, useMemo, useRef, useEffect } = React;
@@ -397,11 +398,12 @@ function Landing({ onSignIn, onStart, onBrowse, onLegal }) {
 }
 
 function Splash() {
+  const returning = /[?&]reference=/.test(window.location.search);
   return (
     <div className="sp">
       <div className="sp-mark"><img src="icon-192.png" alt="" width="92" height="92" /></div>
       <div className="sp-name">VettedHands</div>
-      <div className="sp-tag">Trusted artisans, close to campus</div>
+      <div className="sp-tag">{returning ? "Confirming your payment…" : "Verified artisans in Ado-Ekiti"}</div>
       <div className="sp-bar"><i /></div>
     </div>
   );
@@ -836,6 +838,7 @@ function MainApp({ auth, intent }) {
   const [openGroups, setOpenGroups] = useState([]);
   const [legalBack, setLegalBack] = useState("help");
   const [receiptReq, setReceiptReq] = useState(null); // request id whose receipt to open (null = the list)
+  const [notifDetail, setNotifDetail] = useState(null); // a notification with no screen of its own: show it in full
   const [messages, setMessages] = useState([]);
   const [application, setApplication] = useState(null);
   const [requestImage, setRequestImage] = useState(null);
@@ -1355,6 +1358,7 @@ await payWithPopup(d);
     if (t === "REVIEW_RECEIVED" && !n.requestId) { setView("myReviews"); return; }
     if (n.requestId) { openTrack(n.requestId, "notifications"); return; }
     if (n.postId) { setView("blog"); return; }
+    if (n.title) { setNotifDetail(n); setView("notifDetail"); return; }
     setView("home");
   }
   const routeRef = useRef(null);
@@ -1518,6 +1522,7 @@ await payWithPopup(d);
         {view === "reportReply" && activeRequest && (
           <ReportReplyView request={activeRequest} token={token} flash={flash} fail={fail} onBack={() => setView("notifications")} />
         )}
+        {view === "notifDetail" && notifDetail && <NotifDetailView n={notifDetail} onBack={() => setView("notifications")} />}
         {view === "notifications" && (
           <NotificationsView items={notifications} readIds={[]}
             onBack={() => setView("home")}
@@ -4466,6 +4471,22 @@ const NOTIF_STYLE = {
   flag: { icon: Flag, bg: "#F8E1DB", fg: "#A8402D" },
 };
 
+function NotifDetailView({ n, onBack }) {
+  const s = NOTIF_STYLE[n.kind] || NOTIF_STYLE.job; const I = s.icon;
+  return (
+    <div className="screen nf">
+      <div className="nf-top"><button className="nf-back" onClick={onBack} aria-label="Back"><ArrowLeft size={22} /></button></div>
+      <div className="nfd">
+        <span className="nf-ic" style={{ background: s.bg, color: s.fg }}><I size={22} /></span>
+        <h1 className="nfd-h">{n.title}</h1>
+        <small>{listTime(n.time)}</small>
+        <p>{n.text}</p>
+        <button className="qt-btn" onClick={onBack}>Done</button>
+      </div>
+    </div>
+  );
+}
+
 function NotificationsView({ items, readIds, onBack, onMarkAll, onOpen }) {
   const today = new Date().toDateString();
   const groups = [
@@ -4752,6 +4773,7 @@ function QuotePanel({ request: r, user, token, flash, onChanged, onPay, compact 
             <div className="qt-h">{openQ.side === myBy ? `Waiting for ${first}` : `${first} sent ${openQ.side === "ARTISAN" ? "a quote" : "an offer"}`}</div>
             <QuoteCard q={openQ} label={openQ.side === myBy ? "Your offer" : openQ.side === "ARTISAN" ? "Their quote" : "Their offer"} />
             <div className="qt-exp">Expires in {leftIn(openQ.expiresAt)} · {left} {left === 1 ? "offer" : "offers"} left for you</div>
+            {openQ.side !== myBy && left === 0 && <div className="qt-warn">You have used all your offers. Please accept or decline this one to finish.</div>}
             {openQ.side !== myBy ? (
               <div className="qt-acts">
                 <button className="d" disabled={busy} onClick={() => act(`/${openQ.id}/decline`, {}, "Offer declined")}>Decline</button>
@@ -4786,6 +4808,7 @@ function QuotePanel({ request: r, user, token, flash, onChanged, onPay, compact 
         <div className="sg-back" onClick={() => !busy && setSheet(null)}>
           <div className="sg-card qt-sheet" onClick={(e) => e.stopPropagation()}>
             <h3>{artisanSide ? (lastArtisan ? "Send a new quote" : "Send a quote") : "Make an offer"}</h3>
+            <div className="qt-warn"><b>{left === 1 ? "This is your last offer." : `You have ${left} offers left.`}</b> {left === 1 ? "After it, the other side must accept or decline, so the price ends here." : "Offers are limited so every chat ends with a clear price. When they run out you can only accept or decline."} Each offer expires in 24 hours.</div>
             {artisanSide
               ? <p className="qt-sub">Be specific. This is the agreement the customer pays for, and it is kept if there is ever a dispute.</p>
               : lastArtisan && <p className="qt-sub">Their quote: <b>{naira(lastArtisan.amount)}</b>. Say what you can pay.</p>}
@@ -5874,6 +5897,10 @@ function Style() {
       .nf-item { display:flex; align-items:flex-start; gap:14px; width:100%; text-align:left; background:var(--surface); border:none; border-bottom:1px solid var(--line); padding:16px; font-family:inherit; cursor:pointer; }
       .nf-item:last-child { border-bottom:none; }
       .nf-item--new { background:#F3F8F5; }
+      .nfd { display:flex; flex-direction:column; gap:12px; padding:8px 4px 24px; }
+      .nfd-h { font-family:'Bricolage Grotesque',sans-serif; font-weight:800; font-size:26px; letter-spacing:-0.02em; line-height:1.2; margin:4px 0 0; }
+      .nfd small { color:var(--ink-soft); }
+      .nfd p { font-size:16px; line-height:1.6; margin:0; white-space:pre-wrap; }
       .nf-ic { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
       .nf-body { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1; }
       .nf-body b { font-size:14px; color:var(--ink); }
@@ -6437,6 +6464,7 @@ function Style() {
 .qt-rows dd { margin:0; font-weight:600; min-width:0; }
 .qt-note { margin:10px 0 0; font-size:13px; font-style:italic; color:var(--ink-soft); }
 .qt-exp { font-size:12px; color:var(--ink-soft); margin-top:8px; }
+.qt-warn { font-size:13px; line-height:1.5; background:#FBEBC8; color:#6B4410; border-radius:12px; padding:10px 12px; margin:10px 0; }
 .qt-acts { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
 .qt-acts button { flex:1; min-width:96px; padding:13px 10px; border-radius:12px; font-family:inherit; font-size:13.5px; font-weight:700; cursor:pointer; }
 .qt-acts .a { background:var(--primary); color:#fff; border:none; }
