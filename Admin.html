@@ -1594,7 +1594,7 @@ function Settings({ token, flash, statsRes, reloadServices }) {
       <Head title="Settings" sub="Account, support, system checks and test-data tools." />
       <div className="grid2">
         <div className="card"><h3>Support email</h3><p className="soft">Where customers and artisans can reach VettedHands.</p>
-          <input className="search" style={{ width: "100%", marginTop: 10 }} value={support || ""} onChange={(e) => setSupport(e.target.value)} placeholder="vettedhands@gmail.com" />
+          <input className="search" style={{ width: "100%", marginTop: 10 }} value={support || ""} onChange={(e) => setSupport(e.target.value)} placeholder="hello@vettedhands.com.ng" />
           <button className="btn btn-primary" style={{ marginTop: 12 }} disabled={busy === "support" || !support || support === d.settings.supportEmail} onClick={saveSupport}>{busy === "support" ? "Saving…" : "Save"}</button></div>
 
         <div className="card"><h3>Admin sign-in</h3><p className="soft">Change the email or password you use here. Enter your current password to confirm.</p>
@@ -1634,7 +1634,7 @@ function Settings({ token, flash, statsRes, reloadServices }) {
             <button className="btn btn-primary" disabled={!!busy || newSvc.trim().length < 3} onClick={addSvc}>{busy === "svc" ? "Adding…" : "Add"}</button>
           </div>
           <p className="soft" style={{ marginTop: 12 }}>Service area: Ado-Ekiti and environs.</p>
-          <div className="vrow" style={{ marginTop: 8 }}><span>Payments</span><b className="soft">Escrow via Paystack</b></div><div className="vrow"><span>Voice notes</span><b className="soft">Live</b></div></div>
+          <div className="vrow" style={{ marginTop: 8 }}><span>Payments</span><b className="soft">Held until the job is confirmed</b></div><div className="vrow"><span>Voice notes</span><b className="soft">Live</b></div></div>
 
         <AgentsCard token={token} flash={flash} />
         <div className="card" style={{ borderColor: "#E9C7BD" }}><h3 style={{ color: "var(--red)" }}>Clear test data</h3>
