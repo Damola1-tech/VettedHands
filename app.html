@@ -1809,7 +1809,7 @@ function BrowseView({ query, setQuery, tradeFilter, setTradeFilter, area, setAre
       </div>
       <div className="hm-list bw-list">
         {list.length === 0 && loading && <SkeletonCards />}
-        {list.length === 0 && !loading && <div className="empty"><div className="empty-title">{savedOnly ? "No saved artisans yet" : "No one matches yet"}</div><div className="empty-sub">{savedOnly ? "Tap the heart on an artisan to save them here." : `Try a different area or trade${onlyOn || top4 ? ", or clear the filters" : ""}.`}</div></div>}
+        {list.length === 0 && !loading && <div className="empty"><div className="empty-title">{savedOnly ? "No saved artisans yet" : "No one matches yet"}</div><div className="empty-sub">{savedOnly ? "Tap the heart on an artisan to save them here." : (onlyOn || top4 || query ? "Try a different area or trade, or clear the filters." : "We're onboarding our first vetted artisans in Ado-Ekiti. Send a request anyway and we'll match you as soon as one is ready, or check back soon.")}</div></div>}
         {list.map((a) => <ArtisanCard key={a.id} artisan={a} onOpen={() => onOpenProfile(a)} />)}
       </div>
     </div>
@@ -2589,7 +2589,7 @@ function RequestFlow({ wiz, setWiz, meId, onBack, onSelectArtisan, onSendDirect 
             <div className="rf-empty">
               <div className="rf-empty-ic"><MapPin size={26} /></div>
               <b>No artisans available for this service right now.</b>
-              <p>Nobody vetted for {tradeLabel(wiz.trade)} is listed in Ado-Ekiti yet. Try another service, or check back soon.</p>
+              <p>We're onboarding our first vetted artisans in Ado-Ekiti, and nobody is listed for {tradeLabel(wiz.trade)} yet. Try another service, or check back soon.</p>
               <button className="rf-ghost" onClick={() => set({ step: 1 })}>Try another service</button>
             </div>
           )}
