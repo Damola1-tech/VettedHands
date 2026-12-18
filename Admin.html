@@ -793,8 +793,8 @@ function ApplicationDetail({ token, id, go, flash, refreshStats, openImage }) {
               </div>
               {a.cacStatus === "REGISTERED" && <div className="doc" style={{ marginTop: 12 }}><div className="doc-i" /><div className="doc-t"><b>CAC certificate</b><small>{a.cacCertUrl ? "Uploaded" : "Not provided"}</small></div>
                 {a.cacCertUrl ? <button className="btn btn-sm" onClick={() => openImage(a.cacCertUrl)}>Open</button> : <span className="pill p-red">Missing</span>}</div>}
-              {a.cacStatus === "VIA_DANNIT" && <div className="panel-warn" style={{ marginTop: 12 }}>This applicant says they contacted Dannit (07068655350). Approve only after Dannit confirms.</div>}
-              {a.cacStatus === "NOT_REGISTERED" && <div className="panel-warn" style={{ marginTop: 12 }}>Not registered with CAC yet and has not said they contacted Dannit. Do not approve until their registration is confirmed.</div>}
+              {a.cacStatus === "VIA_DANNIT" && <div className="panel-warn" style={{ marginTop: 12 }}>This applicant says they contacted Dannit (07068655350). Tick the box only once Dannit confirms; otherwise they show as Not CAC-certified.</div>}
+              {a.cacStatus === "NOT_REGISTERED" && <div className="panel-warn" style={{ marginTop: 12 }}>Not registered with CAC yet and has not said they contacted Dannit. Customers will see "Not CAC-certified" until you confirm their registration.</div>}
             </>) : <p className="soft">Applied before registration and agreement were required.</p>}
           </div>
           <div className="card">
@@ -808,10 +808,10 @@ function ApplicationDetail({ token, id, go, flash, refreshStats, openImage }) {
             {pending ? (<>
               <label className="chk"><input type="checkbox" checked={identityOk} onChange={(e) => setIdentityOk(e.target.checked)} />Identity verified</label>
               <label className="chk"><input type="checkbox" checked={skillOk} onChange={(e) => setSkillOk(e.target.checked)} />Skill verified</label>
-              {a.cacStatus && <label className="chk"><input type="checkbox" checked={cacOk} onChange={(e) => setCacOk(e.target.checked)} />CAC registration confirmed</label>}
+              {a.cacStatus && <label className="chk"><input type="checkbox" checked={cacOk} onChange={(e) => setCacOk(e.target.checked)} />CAC registration confirmed (optional. If not ticked, customers see "Not CAC-certified")</label>}
               <label className="lbl" style={{ marginTop: 12 }}>Internal note / reason</label>
               <textarea className="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Required when you reject or ask for more information" />
-              <button className="btn btn-primary wide" disabled={busy || !identityOk || !a.idDocumentUrl || (!!a.cacStatus && !cacOk)} onClick={() => decide("APPROVED")}>Approve · make Vetted</button>
+              <button className="btn btn-primary wide" disabled={busy || !identityOk || !a.idDocumentUrl} onClick={() => decide("APPROVED")}>Approve · make Vetted</button>
               <button className="btn btn-info wide" disabled={busy} onClick={askInfo}>Request more information</button>
               <button className="btn btn-danger wide" disabled={busy} onClick={() => decide("REJECTED")}>Reject application</button>
               <p className="soft" style={{ fontSize: 12.5 }}>Approval needs the ID on file and "Identity verified" ticked. It makes the profile visible to customers.</p>
