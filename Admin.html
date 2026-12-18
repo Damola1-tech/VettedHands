@@ -901,6 +901,9 @@ function ArtisanPanel({ token, res, rules, flash, onChanged, openImage }) {
         {a.suspended ? <button className="btn btn-primary wide" onClick={() => patch({ suspended: false }, `${name} reactivated`)}>Reactivate artisan</button>
                      : <button className="btn btn-danger wide" onClick={suspend}>Suspend artisan</button>}
         <button className="btn wide" onClick={() => patch({ skillVerified: !a.skillVerified }, a.skillVerified ? "Skill Verified removed" : "Skill Verified granted")}>{a.skillVerified ? "Revoke Skill Verified" : "Grant Skill Verified"}</button>
+        {a.cacVerified
+          ? <button className="btn wide" onClick={() => patch({ cacVerified: false }, "CAC confirmation removed")}>Remove CAC confirmation</button>
+          : <button className="btn btn-primary wide" onClick={() => { const n = window.prompt("CAC / RC / BN number (check it on the CAC register first)"); if (n && n.trim()) patch({ cacVerified: true, cacNumber: n.trim() }, "CAC confirmed. Artisan notified"); }}>Confirm CAC registration</button>}
         <button className="btn wide" onClick={viewId}>View ID document</button>
         <button className="btn btn-danger wide" onClick={delist}>Delist permanently</button>
       </div>
