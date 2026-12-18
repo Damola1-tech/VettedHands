@@ -3551,6 +3551,15 @@ function ArtisanOwnProfile({ user, requests, myReviews, onAddPhoto, onRemovePhot
         </div>
         <p>Customers see these as Recent work. Up to 6 photos.</p>
       </div>
+      {ap.cacVerified === false && (
+        <div className="info-note" style={{ margin: "0 16px 14px" }}>
+          <strong>Registered with CAC?</strong> Send us your CAC number and a photo of your certificate. We will check it and remove the "Not CAC-certified" note from your profile.
+          <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            <a className="ghost-btn" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("My CAC registration")}&body=${encodeURIComponent("Hello VettedHands, I'm " + user.name + " (" + user.email + "). My CAC number is: ")}`}>Email us</a>
+            {SUPPORT_WHATSAPP && <a className="ghost-btn" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("Hello VettedHands, I'm " + user.name + ". I've registered with CAC. My CAC number is: ")}`}>WhatsApp us</a>}
+          </div>
+        </div>
+      )}
       <div className="ao-menu">
         <button className="ao-row" onClick={onEditProfile}><Pen size={22} /><span>Edit profile</span><ChevronRight size={18} /></button>
         <button className="ao-row" onClick={onTrackRecord}><BarChart size={22} /><span>Track record</span><ChevronRight size={18} /></button>
