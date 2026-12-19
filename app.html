@@ -1917,7 +1917,7 @@ function ArtisanCard({ artisan: a, onOpen }) {
         <span className="hm-ac-av" style={{ background: bg, color: fg }}><Face u={a.user} /></span>
         <div className="hm-ac-id">
           <div className="hm-ac-name"><span className="hm-ac-nm">{a.user.name}</span><ShieldCheck size={15} fill="#0F4D3A" stroke="#fff" /></div>
-          <div className="hm-ac-trade">{tradeLabel(a.trade)}{top ? " · Top Rated" : ""}{a.isPro && <span className="badge badge--pro hm-ac-mem">Member</span>}</div>
+          <div className="hm-ac-trade">{tradeLabel(a.trade)}{top ? " · Top Rated" : ""}{a.founding ? " · ★ Founding" : ""}{a.isPro && <span className="badge badge--pro hm-ac-mem">Member</span>}</div>
         </div>
         {a.online ? <span className="hm-on"><i />Available now</span> : <span className="bw-off">Unavailable</span>}
       </div>
@@ -2360,6 +2360,7 @@ function ArtisanProfileView({ artisan: a, canRequest, summary, banner, footer, o
         </div>
         <div className="ap-pills">
           <span className="ap-pill"><ShieldCheck size={15} /> Vetted Artisan</span>
+          {a.founding && <span className="ap-pill ap-pill--a">★ Founding Artisan</span>}
           {a.skillVerified && <span className="ap-pill ap-pill--b">Skill Verified</span>}
           {a.cacVerified === false && <span className="ap-pill ap-pill--a">Not CAC-certified</span>}
           {a.isPro && <span className="ap-pill ap-pill--a">Member</span>}
@@ -2620,6 +2621,7 @@ function RequestFlow({ wiz, setWiz, meId, onBack, onSelectArtisan, onSendDirect 
                     </div>
                     <div className="rf-badges">
                       <span className="rf-b rf-b--g"><ShieldCheck size={13} /> Vetted</span>
+                      {a.founding && <span className="rf-b rf-b--a">★ Founding</span>}
                       {a.skillVerified && <span className="rf-b rf-b--b">Skill Verified</span>}
                       {a.cacVerified === false && <span className="rf-b rf-b--a">Not CAC-certified</span>}
                       {a.isPro && <span className="rf-b rf-b--a">Member</span>}
