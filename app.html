@@ -4415,11 +4415,11 @@ function HelpView({ onBack, onReport, onLegal }) {
       </div>
       <div className="hp-more">
         <h2>Still need help?</h2>
-        <p>Email us and a real person will reply.</p>
+        <p>Email or message us and a real person will reply.</p>
         <button className="w" onClick={() => { window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("VettedHands support")}`; }}>Email support</button>
-        {SUPPORT_WHATSAPP && <a className="o" style={{ display: "block", textAlign: "center", textDecoration: "none" }} href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("Hello VettedHands, I need help with: ")}`} target="_blank" rel="noopener noreferrer">Chat with support on WhatsApp</a>}
-        <p style={{ fontSize: 12.5, margin: "6px 0 0" }}>Payment problem? Tell us the job and the amount. We reply within a few hours.</p>
+        {SUPPORT_WHATSAPP && <a className="wa" href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("Hello VettedHands, I need help with: ")}`} target="_blank" rel="noopener noreferrer">Chat with support on WhatsApp</a>}
         <button className="o" onClick={onReport}>Report a problem with a job</button>
+        <p className="hp-note">Payment problem? Tell us the job and the amount. We reply within a few hours.</p>
       </div>
       <button className="hp-legal" onClick={onLegal}>Privacy and terms</button>
       <div className="hp-emg"><AlertTriangle size={20} style={{ flexShrink: 0 }} /><span>In an emergency call <b>112</b>. VettedHands support is not an emergency service.</span></div>
@@ -6794,10 +6794,12 @@ function Style() {
       .hp-a { padding:14px 16px 6px; color:var(--ink-soft); font-size:14px; line-height:1.5; border-bottom:1px solid var(--line); }
       .hp-a div { margin-bottom:10px; }
       .hp-a b { color:var(--ink); }
-      .hp-more { background:var(--primary); color:#fff; border-radius:22px; padding:22px; margin-top:20px; }
-      .hp-more h2 { font-family:'Bricolage Grotesque',sans-serif; font-size:19.5px; margin:0 0 6px; }
-      .hp-more p { margin:0 0 14px; color:rgba(255,255,255,.8); }
-      .hp-more button { width:100%; border-radius:14px; padding:15px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; margin-top:10px; }
+      .hp-more { background:var(--primary); color:#fff; border-radius:22px; padding:24px 22px; margin-top:20px; display:flex; flex-direction:column; gap:12px; }
+      .hp-more h2 { font-family:'Bricolage Grotesque',sans-serif; font-size:19.5px; margin:0; }
+      .hp-more p { margin:0 0 6px; color:rgba(255,255,255,.8); font-size:14px; line-height:1.45; }
+      .hp-more .hp-note { margin:4px 2px 0; font-size:12.5px; color:rgba(255,255,255,.7); text-align:center; }
+      .hp-more .wa { display:block; box-sizing:border-box; width:100%; text-align:center; text-decoration:none; border-radius:14px; padding:15px; font-size:14px; font-weight:700; color:#fff; background:rgba(255,255,255,.14); border:1.5px solid rgba(255,255,255,.35); }
+      .hp-more button { width:100%; border-radius:14px; padding:15px; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; margin:0; }
       .hp-more .w { background:#fff; color:var(--primary); border:none; }
       .hp-more .o { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.5); }
       .hp-emg { display:flex; gap:12px; background:#F8E3DD; color:var(--danger); border-radius:14px; padding:14px; margin-top:16px; font-size:13px; line-height:1.45; }
