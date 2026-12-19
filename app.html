@@ -1444,7 +1444,7 @@ await payWithPopup(d);
             onOpenBlog={() => setView("blog")} />
         )}
         {view === "home" && !(isArtisan && user.artisanProfile) && (
-          <HomeView user={user} isArtisan={isArtisan} showJoin={!isArtisan && !application} onJoin={() => setApplyOpen(true)} area={area} setArea={setArea} query={query} setQuery={setQuery}
+          <HomeView user={user} isArtisan={isArtisan} showJoin={!isArtisan && !application} onJoin={() => { setApplyOpen(true); setNavTab("profile"); setView("userProfile"); }} area={area} setArea={setArea} query={query} setQuery={setQuery}
             requests={requests} myReviews={myReviews}
             onlineNow={onlineNow} filtered={artisans} onOpenProfile={(a) => openArtisanProfile(a, "home")}
             onPickTrade={(id) => { setWiz({ ...blankWiz, trade: id }); setView("wizard"); }}
@@ -6566,7 +6566,8 @@ function Style() {
       .cp-row b { display:block; font-size:14.5px; color:var(--ink); }
       .cp-row span { display:block; color:var(--ink-soft); font-size:13px; margin-top:2px; }
       .cp-row > svg:last-child { color:var(--ink-soft); }
-      .hm-join { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; background:var(--primary); color:#fff; border:0; border-radius:16px; padding:14px 16px; margin:16px 0 -8px; font:inherit; cursor:pointer; }
+      .hm-join { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; background:var(--primary); color:#fff; border:0; border-radius:16px; padding:12px 16px; margin:14px 0 0; font:inherit; cursor:pointer; }
+      .hm-join + .hm-card { margin-top:14px; }
       .hm-join span { display:flex; flex-direction:column; gap:2px; font-size:13px; color:rgba(255,255,255,.85); }
       .hm-join b { font-size:15px; color:#fff; }
       .cp-cta { background:var(--primary); color:#fff; border-radius:22px; padding:24px 22px; margin-top:8px; }
