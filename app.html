@@ -834,7 +834,17 @@ function MainApp({ auth, intent }) {
   const [notifs, setNotifs] = useState([]);
   async function loadNotifs() { try { const d = await api("/api/notifications", { token }); setNotifs(d.notifications); } catch (e) { /* silent */ } }
 
-  const [artisans, setArtisans] = useState([]);
+  const [allArtisans, setArtisans] = useState([]);
+  const artisans = React.useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return allArtisans.filter((a) => {
+      if (tradeFilter && a.trade !== tradeFilter) return false;
+      if (area !== "All areas" && a.area !== area) return false;
+      if (!words.length) return true;
+      const hay = [a.user && a.user.name, tradeLabel(a.trade), String(a.trade || "").replace(/_/g, " "), a.bio, a.area].join(" ").toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }, [allArtisans, query, tradeFilter, area]);
   const [artisansReady, setArtisansReady] = useState(false);
   const [requests, setRequests] = useState([]); // student: "mine" / artisan: "incoming"
   const [openGroups, setOpenGroups] = useState([]);
@@ -888,11 +898,7 @@ useEffect(() => {
 
   async function loadArtisans() {
     try {
-      const qs = new URLSearchParams();
-      if (tradeFilter) qs.set("trade", tradeFilter);
-      if (area !== "All areas") qs.set("area", area);
-      if (query.trim()) qs.set("q", query.trim());
-      const d = await api(`/api/artisans?${qs.toString()}`);
+      const d = await api("/api/artisans");
       setArtisans(d.artisans); setArtisansReady(true);
     } catch (e) { setArtisansReady(true); fail(e); }
   }
@@ -922,7 +928,7 @@ useEffect(() => {
     catch (e) { setApplication(null); }
   }
 
-  useEffect(() => { loadArtisans(); }, [tradeFilter, area, query]);
+  useEffect(() => { loadArtisans(); const t = setInterval(loadArtisans, 60000); return () => clearInterval(t); }, []);
   useEffect(() => { loadRequests(); loadOpenGroups(); loadApplication(); loadNotifs(); }, []);
   function loadMyReviews() {
     if (!isArtisan) return;
@@ -1469,7 +1475,7 @@ await payWithPopup(d);
         )}
         {view === "browse" && (
           <BrowseView query={query} setQuery={setQuery} tradeFilter={tradeFilter} setTradeFilter={setTradeFilter}
-            area={area} setArea={setArea} filtered={artisans} loading={!artisansReady}
+            area={area} setArea={setArea} filtered={artisans} allTrades={allArtisans.map((a) => a.trade)} loading={!artisansReady}
             onBack={() => { setTradeFilter(null); setView("home"); setNavTab("home"); }} onOpenProfile={(a) => openArtisanProfile(a, "browse")} />
         )}
         {view === "artisanProfile" && selectedArtisan && (
@@ -1783,7 +1789,7 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
 }
 
 /* ---------------- Browse ---------------- */
-function BrowseView({ query, setQuery, tradeFilter, setTradeFilter, area, setArea, filtered, loading, onBack, onOpenProfile }) {
+function BrowseView({ query, setQuery, tradeFilter, setTradeFilter, area, setArea, filtered, allTrades = [], loading, onBack, onOpenProfile }) {
   const [onlyOn, setOnlyOn] = useState(false);
   const [sort, setSort] = useState("rating");
   const [top4, setTop4] = useState(false);
@@ -1799,10 +1805,10 @@ function BrowseView({ query, setQuery, tradeFilter, setTradeFilter, area, setAre
         <button className="iconbtn" onClick={onBack} aria-label="Back"><ArrowLeft size={18} /></button>
         <div><h1>Browse artisans</h1><p>{list.length} vetted {list.length === 1 ? "artisan" : "artisans"}{area && area !== "All areas" ? ` near ${area}` : ""}</p></div>
       </div>
-      <div className="bw-search"><Search size={17} /><input placeholder="Search a trade or name" value={query} onChange={(e) => setQuery(e.target.value)} />{query && <button onClick={() => setQuery("")} aria-label="Clear"><X size={15} /></button>}</div>
+      <div className="bw-search"><Search size={17} /><input placeholder="Search a name, trade or what they do" value={query} onChange={(e) => setQuery(e.target.value)} />{query && <button onClick={() => setQuery("")} aria-label="Clear"><X size={15} /></button>}</div>
       <div className="chip-row">
         <button className={"chip" + (!tradeFilter ? " chip--active" : "")} onClick={() => setTradeFilter(null)}>All</button>
-        {trades.map((t) => <button key={t.id} className={"chip" + (tradeFilter === t.id ? " chip--active" : "")} onClick={() => setTradeFilter(t.id)}>{t.label}</button>)}
+        {[...trades.map((t) => ({ id: t.id, label: t.label })), ...[...new Set(allTrades)].filter((id) => !trades.some((t) => t.id === id)).map((id) => ({ id, label: tradeLabel(id) }))].map((t) => <button key={t.id} className={"chip" + (tradeFilter === t.id ? " chip--active" : "")} onClick={() => setTradeFilter(t.id)}>{t.label}</button>)}
       </div>
       <div className="bw-tools">
       <div className="bw-row">
