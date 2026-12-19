@@ -97,6 +97,8 @@ try {
   const a0 = new URLSearchParams(window.location.search).get("a");
   if (a0) { if (/^[0-9a-fA-F-]{20,40}$/.test(a0)) localStorage.setItem("vh_pending_artisan", a0); window.history.replaceState({}, "", window.location.pathname); }
 } catch (e) { /* ignore */ }
+let JOIN_ARTISAN = false;
+try { JOIN_ARTISAN = /[?&]join=artisan/.test(window.location.search); if (JOIN_ARTISAN) window.history.replaceState({}, "", window.location.pathname); } catch (e) { /* ignore */ }
 const SHARED_ID = (() => { try { return localStorage.getItem("vh_pending_artisan"); } catch (e) { return null; } })();
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
@@ -768,14 +770,14 @@ function App() {
   useEffect(() => {
     api("/api/artisans/services").then((d) => { applyServices(d.services); bumpServices((n) => n + 1); }).catch(() => {});
   }, []);
-  const [screen, setScreen] = useState("landing"); // landing | browse | auth | legal
+  const [screen, setScreen] = useState(JOIN_ARTISAN ? "auth" : "landing"); // landing | browse | auth | legal
   const [legalTab, setLegalTab] = useState("privacy");
   const [legalFrom, setLegalFrom] = useState("landing"); // where Terms/Privacy was opened from, so we return there
   const [authMode, setAuthMode] = useState("register");
   const [shareId, setShareId] = useState(SHARED_ID);
-  const [intent, setIntent] = useState(null); // "request" | "artisan" | null
+  const [intent, setIntent] = useState(JOIN_ARTISAN ? "artisan" : null); // "request" | "artisan" | null
 
-  useEffect(() => { if (!auth.token) setScreen("landing"); }, [auth.token]);
+  useEffect(() => { if (JOIN_ARTISAN) { JOIN_ARTISAN = false; return; } if (!auth.token) setScreen("landing"); }, [auth.token]);
 
   let body;
   if (auth.loading) {
@@ -1442,7 +1444,7 @@ await payWithPopup(d);
             onOpenBlog={() => setView("blog")} />
         )}
         {view === "home" && !(isArtisan && user.artisanProfile) && (
-          <HomeView user={user} isArtisan={isArtisan} area={area} setArea={setArea} query={query} setQuery={setQuery}
+          <HomeView user={user} isArtisan={isArtisan} showJoin={!isArtisan && !application} onJoin={() => setApplyOpen(true)} area={area} setArea={setArea} query={query} setQuery={setQuery}
             requests={requests} myReviews={myReviews}
             onlineNow={onlineNow} filtered={artisans} onOpenProfile={(a) => openArtisanProfile(a, "home")}
             onPickTrade={(id) => { setWiz({ ...blankWiz, trade: id }); setView("wizard"); }}
@@ -1673,7 +1675,7 @@ const HOME_TINTS = [["#E3EFE9", "#0F4D3A"], ["#FBEBC8", "#8A5A12"], ["#DDE9F4", 
 function tintFor(id = "") { let h = 0; for (const c of id) h += c.charCodeAt(0); return HOME_TINTS[h % HOME_TINTS.length]; }
 function greeting() { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
 
-function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineNow, onOpenProfile, onPickTrade, onSeeAll, onOpenWizard, onOpenBlog, onOpenRequests, onOpenMe, hasAlerts, flash }) {
+function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineNow, onOpenProfile, onPickTrade, onSeeAll, onOpenWizard, onOpenBlog, onOpenRequests, onOpenMe, hasAlerts, flash, showJoin, onJoin }) {
   const first = user.name.split(" ")[0];
   const live = trades.map((t) => t.id);
   const homeTrades = getHomeTrades();
@@ -1692,6 +1694,12 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
         <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">{areas.map((a) => <option key={a} value={a}>{a}</option>)}</select>
       </label>
 
+      {showJoin && (
+        <button className="hm-join" onClick={onJoin}>
+          <span><b>Are you an artisan?</b>Apply to join VettedHands and get customers.</span>
+          <ArrowRight size={18} />
+        </button>
+      )}
       <div className="hm-card">
         <h2>What do you need help with?</h2>
         <p>Describe the job once. We'll find vetted artisans who are free near you.</p>
@@ -6558,6 +6566,9 @@ function Style() {
       .cp-row b { display:block; font-size:14.5px; color:var(--ink); }
       .cp-row span { display:block; color:var(--ink-soft); font-size:13px; margin-top:2px; }
       .cp-row > svg:last-child { color:var(--ink-soft); }
+      .hm-join { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; background:var(--primary); color:#fff; border:0; border-radius:16px; padding:14px 16px; margin:0 0 14px; font:inherit; cursor:pointer; }
+      .hm-join span { display:flex; flex-direction:column; gap:2px; font-size:13px; color:rgba(255,255,255,.85); }
+      .hm-join b { font-size:15px; color:#fff; }
       .cp-cta { background:var(--primary); color:#fff; border-radius:22px; padding:24px 22px; margin-top:8px; }
       .cp-cta h2 { font-family:'Bricolage Grotesque',sans-serif; font-weight:700; font-size:20.5px; line-height:1.1; margin:0 0 10px; }
       .cp-cta p { margin:0 0 18px; font-size:14px; line-height:1.45; color:rgba(255,255,255,.8); }
