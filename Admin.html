@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://js.paystack.co https://checkout.paystack.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://vettedhands-backend.onrender.com https://res.cloudinary.com https://api.paystack.co https://checkout.paystack.com; frame-src https://checkout.paystack.com https://js.paystack.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://js.paystack.co https://checkout.paystack.com; style-src 'self' 'unsafe-inline'; font-src 'self' data; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://vettedhands-backend.onrender.com https://res.cloudinary.com https://api.paystack.co https://checkout.paystack.com; frame-src https://checkout.paystack.com https://js.paystack.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <meta name="theme-color" content="#0F4D3A" />
 <meta name="robots" content="noindex, nofollow" />
 <link rel="icon" href="favicon.ico" sizes="48x48" />
@@ -16,8 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="VH Admin" />
 <title>VettedHands Admin</title>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/fonts/fonts.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>

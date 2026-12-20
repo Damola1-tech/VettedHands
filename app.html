@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://js.paystack.co https://checkout.paystack.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://vettedhands-backend.onrender.com https://res.cloudinary.com https://api.paystack.co https://checkout.paystack.com; frame-src https://checkout.paystack.com https://js.paystack.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://js.paystack.co https://checkout.paystack.com; style-src 'self' 'unsafe-inline'; font-src 'self' data; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://vettedhands-backend.onrender.com https://res.cloudinary.com https://api.paystack.co https://checkout.paystack.com; frame-src https://checkout.paystack.com https://js.paystack.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
 <meta name="theme-color" id="themeColor" content="#F5F0E4" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -33,12 +33,9 @@
 <meta name="twitter:description" content="Book verified artisans in Nigeria. Your payment is held safely until you confirm the job is done." />
 <meta name="twitter:image" content="https://vettedhands.com.ng/og-image.png" />
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"VettedHands","url":"https://vettedhands.com.ng/","logo":"https://vettedhands.com.ng/icon-512.png","sameAs":["https://instagram.com/vettedhands.ng", "https://tiktok.com/@vettedhands.ng", "https://x.com/Vettedhands"],"description":"A marketplace connecting customers in Nigeria with verified artisans. Payments are held safely until the job is done."}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
 <link rel="preconnect" href="https://vettedhands-backend.onrender.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap" />
-<script async src="https://js.paystack.co/v2/inline.js"></script>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
 <script src="qr.js"></script>
@@ -3222,6 +3219,8 @@ const LEGAL = {
     ["Why we use it", "To create your account, match you with artisans, let you chat, verify artisans, keep people safe, handle reports, and send alerts about your jobs. We do not sell your data and we do not show ads."],
     ["Who can see it", "An artisan you send a request to sees your first name, the job, your area and any photo you attach. Customers see an artisan's public profile. The VettedHands team can see accounts, requests, messages and ID photos where needed to review applications, reports and safety issues. An artisan's ID photo is seen only by our admins."],
     ["Who helps us run it", "We use trusted technology providers to host the app, store data and files, send emails and alerts, and process payments (our payment partner). They handle your data only to provide these services to us. Some are outside Nigeria, so your data may be processed abroad with appropriate security."],
+    ["Cookies and tracking", "We do not use advertising trackers or tools that record your screen or keystrokes. We keep only what is needed to sign you in and remember your settings on your device. Our fonts are served from our own site."],
+    ["If something goes wrong", "We protect your data with access controls and encryption in transit. If there is a data breach that puts you at risk, we will tell you and the Nigeria Data Protection Commission as the law requires."],
     ["How long we keep it", "While your account is active. If you ask us to delete your account we delete your profile, requests, messages and uploaded files within 30 days. We may keep a minimal record where the law requires it or to deal with a dispute or report."],
     ["Your rights", "Under the Nigeria Data Protection Act 2023 you can ask to see your data, correct it, delete it, object to how we use it, or take it elsewhere. Email " + SUPPORT_EMAIL + " and we will reply within 30 days. You can also complain to the Nigeria Data Protection Commission."],
     ["Children", "VettedHands is for people aged 18 and over. If you think a child has signed up, tell us and we will remove the account."],
@@ -5497,7 +5496,6 @@ function BottomNav({ active, onChange, isArtisan, requestCount, messageCount, hi
 function Style() {
   return (
     <style>{`
-      @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400;500;600;700&display=swap');
       :root { --bg:#F5F0E4; --surface:#FFFFFF; --ink:#1E1B16; --ink-soft:#6B6357; --line:#E1DACB; --primary:#0F4D3A; --primary-light:#1B6650; --accent:#B5651D; --accent-bg:#F0DFC8; --success:#2E7D4F; --warn:#B4790F; --warn-bg:#F7EAC9; --danger:#A8402D; }
       * { box-sizing:border-box; }
       body { margin:0; }
