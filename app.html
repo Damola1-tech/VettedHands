@@ -1035,7 +1035,7 @@ useEffect(() => {
             localStorage.setItem(mark, sub.endpoint);
           }
           setPushOn(true);
-        } else if (Notification.permission === "default" && !sub && localStorage.getItem("vh_push_asked_" + user.id) !== "1") {
+        } else if (Notification.permission === "default" && !sub && Date.now() - Number(localStorage.getItem("vh_push_asked_" + user.id) || 0) > 86400000) {
           setTimeout(() => setPushAsk(true), 2500);
         }
       } catch (e) { /* silent */ }
@@ -1057,7 +1057,7 @@ useEffect(() => {
       let sub = await reg.pushManager.getSubscription();
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(key) });
       await api("/api/notifications/push-subscribe", { method: "POST", token, body: { subscription: sub.toJSON() } });
-      try { localStorage.removeItem("vh_push_off_" + user.id); localStorage.setItem("vh_push_asked_" + user.id, "1"); localStorage.setItem("vh_push_" + user.id, sub.endpoint); } catch (e) { /* ignore */ }
+      try { localStorage.removeItem("vh_push_off_" + user.id); localStorage.setItem("vh_push_asked_" + user.id, String(Date.now())); localStorage.setItem("vh_push_" + user.id, sub.endpoint); } catch (e) { /* ignore */ }
       setPushOn(true); flash("Push alerts on");
     } catch (e) { fail(e); }
   }
@@ -1652,12 +1652,12 @@ await payWithPopup(d);
           </div>
         )}
 {pushAsk && (
-          <div className="sg-back" onClick={() => { try { localStorage.setItem("vh_push_asked_" + user.id, "1"); } catch (e) { /* ignore */ } setPushAsk(false); }}>
+          <div className="sg-back" onClick={() => { try { localStorage.setItem("vh_push_asked_" + user.id, String(Date.now())); } catch (e) { /* ignore */ } setPushAsk(false); }}>
             <div className="sg-card" onClick={(e) => e.stopPropagation()}>
               <h3>Stay in the loop</h3>
               <p>Get an alert the moment someone replies, sends a quote or pays. You can turn this off any time in your profile.</p>
               <button className="primary-btn" style={{ margin: "12px 0 0" }} onClick={async () => { setPushAsk(false); await togglePush(); }}>Turn on alerts</button>
-              <button className="sg-x" onClick={() => { try { localStorage.setItem("vh_push_asked_" + user.id, "1"); } catch (e) { /* ignore */ } setPushAsk(false); }}>Not now</button>
+              <button className="sg-x" onClick={() => { try { localStorage.setItem("vh_push_asked_" + user.id, String(Date.now())); } catch (e) { /* ignore */ } setPushAsk(false); }}>Not now</button>
             </div>
           </div>
         )}
