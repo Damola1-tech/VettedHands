@@ -2284,30 +2284,42 @@ function ShareRow({ a, mine }) {
 }
 /* Signed-out browse: people can look at vetted artisans before making an account */
 function PublicBrowse({ onBack, onJoin }) {
-  const [list, setList] = useState(null);
+  const [all, setAll] = useState(null);
   const [trade, setTrade] = useState(null);
+  const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
   useEffect(() => {
-    setList(null);
-    api("/api/artisans" + (trade ? "?trade=" + trade : "")).then((d) => setList(d.artisans || [])).catch(() => setList([]));
-  }, [trade]);
+    api("/api/artisans").then((d) => setAll(d.artisans || [])).catch(() => setAll([]));
+  }, []);
   if (open) return <PublicArtisan id={open} onJoin={onJoin} onClose={() => setOpen(null)} />;
+  const present = all ? [...new Set(all.map((a) => a.trade))] : [];
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = all ? all.filter((a) => (!trade || a.trade === trade) && words.every((w) => [a.user && a.user.name, tradeLabel(a.trade), a.trade, a.bio, a.area].join(" ").toLowerCase().includes(w))) : null;
+  if (list) list.sort((x, y) => (Number(!!y.online) - Number(!!x.online)) || (y.rating || 0) - (x.rating || 0));
   return (
-    <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 4px calc(28px + var(--sab, env(safe-area-inset-bottom)))" }}>
-      <div className="bw-head">
-        <button className="iconbtn" onClick={onBack} aria-label="Back"><ArrowLeft size={18} /></button>
-        <div><h1>Artisans in Ado-Ekiti</h1><p>Checked before they are listed</p></div>
+    <div style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
+      <div style={{ maxWidth: 720, margin: "0 auto", padding: "0 4px 0" }}>
+        <div className="bw-head">
+          <button className="iconbtn" onClick={onBack} aria-label="Back"><ArrowLeft size={18} /></button>
+          <div><h1>Artisans in Ado-Ekiti</h1><p>{all ? `${all.length} checked ${all.length === 1 ? "artisan" : "artisans"}, all vetted before they are listed` : "Checked before they are listed"}</p></div>
+        </div>
+        <div className="bw-search"><Search size={17} /><input placeholder="Search a name, trade or what they do" value={q} onChange={(e) => setQ(e.target.value)} />{q && <button onClick={() => setQ("")} aria-label="Clear"><X size={15} /></button>}</div>
+        <div className="chip-row" style={{ flexWrap: "wrap", overflow: "visible" }}>
+          <button className={"chip" + (!trade ? " chip--active" : "")} onClick={() => setTrade(null)}>All</button>
+          {present.map((id) => <button key={id} className={"chip" + (trade === id ? " chip--active" : "")} onClick={() => setTrade(id)}>{tradeLabel(id)}</button>)}
+        </div>
+        <div className="hm-list bw-list" style={{ marginTop: 14 }}>
+          {list === null && <SkeletonCards />}
+          {list && list.map((a) => <ArtisanCard key={a.id} artisan={a} onOpen={() => setOpen(a.id)} />)}
+          {list && list.length === 0 && (all && all.length > 0
+            ? <div className="hm-empty">No one matches that yet. Try another word, or clear the search.</div>
+            : <div className="hm-empty">We are adding checked artisans in Ado-Ekiti now. Create a free account, send a request, and we will match you as soon as someone is available.</div>)}
+        </div>
+        <div style={{ position: "sticky", bottom: 0, padding: "14px 16px calc(14px + var(--sab, env(safe-area-inset-bottom)))", background: "linear-gradient(to top, var(--bg) 70%, transparent)" }}>
+          <button className="auth-submit" style={{ width: "100%" }} onClick={onJoin}>Create a free account to request</button>
+          <div style={{ textAlign: "center", fontSize: 12, color: "var(--ink-soft)", marginTop: 8 }}>Free to join. Your payment is held until the job is confirmed.</div>
+        </div>
       </div>
-      <div className="chip-row">
-        <button className={"chip" + (!trade ? " chip--active" : "")} onClick={() => setTrade(null)}>All</button>
-        {trades.map((t) => <button key={t.id} className={"chip" + (trade === t.id ? " chip--active" : "")} onClick={() => setTrade(t.id)}>{t.label}</button>)}
-      </div>
-      <div className="hm-list" style={{ marginTop: 14 }}>
-        {list === null && <div className="hm-empty">Loading artisans…</div>}
-        {list && list.map((a) => <ArtisanCard key={a.id} artisan={a} onOpen={() => setOpen(a.id)} />)}
-        {list && list.length === 0 && <div className="hm-empty">We are adding checked artisans in Ado-Ekiti now. Create a free account, send a request, and we will match you as soon as someone is available.</div>}
-      </div>
-      <button className="auth-submit" style={{ width: "100%", marginTop: 18 }} onClick={onJoin}>Create a free account to request</button>
     </div>
   );
 }
