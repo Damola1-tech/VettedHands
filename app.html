@@ -1678,6 +1678,63 @@ const HOME_TINTS = [["#E3EFE9", "#0F4D3A"], ["#FBEBC8", "#8A5A12"], ["#DDE9F4", 
 function tintFor(id = "") { let h = 0; for (const c of id) h += c.charCodeAt(0); return HOME_TINTS[h % HOME_TINTS.length]; }
 function greeting() { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
 
+/* ===== SEASON (Christmas, Eid, etc). Controlled from Admin > Season. Delete this block and <SeasonLayer /> in HomeView to remove it for good. ===== */
+let seasonP = null;
+function loadSeason() { if (!seasonP) seasonP = api("/api/season").catch(() => ({ on: false })); return seasonP; }
+function SeasonLayer() {
+  const [s, setS] = useState(null);
+  const [gone, setGone] = useState(false);
+  const cv = useRef(null);
+  useEffect(() => { let ok = true; loadSeason().then((d) => { if (ok) setS(d); }); return () => { ok = false; }; }, []);
+  const key = s && s.on ? "vh_season_" + s.title + s.text : "";
+  useEffect(() => { try { if (key && localStorage.getItem(key) === "1") setGone(true); } catch (e) { /* ignore */ } }, [key]);
+  useEffect(() => {
+    if (!s || !s.on || !s.effect || s.effect === "none") return undefined;
+    try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined; } catch (e) { /* ignore */ }
+    const c = cv.current; if (!c) return undefined;
+    const ctx = c.getContext("2d"); let raf = 0, w = 0, h = 0;
+    const size = () => { w = c.width = window.innerWidth; h = c.height = window.innerHeight; };
+    size(); window.addEventListener("resize", size);
+    const N = s.effect === "sparkle" ? 22 : 34;
+    const colors = ["#0F4C3A", "#C9F03E", "#E4572E", "#F5B700", "#3A86FF"];
+    const mk = (init) => ({ x: Math.random() * w, y: init ? Math.random() * h : -12, r: 1.5 + Math.random() * 3, v: 0.5 + Math.random() * 1.1, d: Math.random() * Math.PI * 2, c: colors[Math.floor(Math.random() * colors.length)], t: Math.random() * 6 });
+    const ps = Array.from({ length: N }, () => mk(true));
+    function tick() {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of ps) {
+        p.t += 0.03; p.d += 0.015;
+        if (s.effect === "sparkle") {
+          const a = 0.25 + 0.75 * Math.abs(Math.sin(p.t));
+          ctx.globalAlpha = a; ctx.fillStyle = "#F5B700"; ctx.beginPath(); ctx.arc(p.x, p.y % h, p.r * 0.8 * a, 0, 6.3); ctx.fill();
+          if (p.t > 6) { p.x = Math.random() * w; p.y = Math.random() * h; p.t = 0; }
+        } else {
+          p.y += p.v; p.x += Math.sin(p.d) * 0.6;
+          if (s.effect === "snow") { ctx.globalAlpha = 0.85; ctx.fillStyle = "#FFFFFF"; ctx.strokeStyle = "rgba(90,140,170,.45)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.3); ctx.fill(); ctx.stroke(); }
+          else { ctx.globalAlpha = 0.9; ctx.fillStyle = p.c; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.d * 2); ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore(); }
+          if (p.y > h + 12) Object.assign(p, mk(false));
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    }
+    const vis = () => { cancelAnimationFrame(raf); if (!document.hidden) raf = requestAnimationFrame(tick); };
+    document.addEventListener("visibilitychange", vis); raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", size); document.removeEventListener("visibilitychange", vis); };
+  }, [s]);
+  if (!s || !s.on) return null;
+  return (
+    <>
+      {s.effect && s.effect !== "none" && <canvas ref={cv} aria-hidden="true" style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 5 }} />}
+      {!gone && (
+        <div className="hm-season">
+          <span className="hm-season-e" aria-hidden="true">{s.emoji}</span>
+          <span className="hm-season-t"><b>{s.title}</b>{s.text}</span>
+          <button className="hm-season-x" aria-label="Dismiss" onClick={() => { try { localStorage.setItem(key, "1"); } catch (e) { /* ignore */ } setGone(true); }}><X size={15} /></button>
+        </div>
+      )}
+    </>
+  );
+}
+/* ===== end SEASON ===== */
 function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineNow, onOpenProfile, onPickTrade, onSeeAll, onOpenWizard, onOpenBlog, onOpenRequests, onOpenMe, hasAlerts, flash, showJoin, onJoin }) {
   const first = user.name.split(" ")[0];
   const live = trades.map((t) => t.id);
@@ -1697,6 +1754,7 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
         <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Area">{areas.map((a) => <option key={a} value={a}>{a}</option>)}</select>
       </label>
 
+      <SeasonLayer />
       {showJoin && (
         <button className="hm-join" onClick={onJoin}>
           <span><b>Are you an artisan?</b>Apply to join VettedHands and get customers.</span>
@@ -6584,6 +6642,12 @@ function Style() {
       .cp-row b { display:block; font-size:14.5px; color:var(--ink); }
       .cp-row span { display:block; color:var(--ink-soft); font-size:13px; margin-top:2px; }
       .cp-row > svg:last-child { color:var(--ink-soft); }
+      /* season */
+      .hm-season { display:flex; align-items:center; gap:12px; margin:14px 0 0; padding:12px 12px 12px 14px; border-radius:16px; background:linear-gradient(120deg,#fff7e0,#eaf7e4); border:1px solid #dfe8c6; }
+      .hm-season-e { font-size:28px; line-height:1; }
+      .hm-season-t { flex:1; min-width:0; font-size:13px; color:var(--ink-soft); line-height:1.4; }
+      .hm-season-t b { display:block; color:var(--ink); font-size:14.5px; margin-bottom:1px; }
+      .hm-season-x { background:none; border:0; color:var(--ink-soft); padding:6px; cursor:pointer; display:flex; }
       .hm-join { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; text-align:left; background:var(--primary); color:#fff; border:0; border-radius:16px; padding:12px 16px; margin:14px 0 0; font:inherit; cursor:pointer; }
       .hm-join + .hm-card { margin-top:14px; }
       .hm-join span { display:flex; flex-direction:column; gap:2px; font-size:13px; color:rgba(255,255,255,.85); }

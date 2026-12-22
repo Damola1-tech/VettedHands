@@ -650,6 +650,7 @@ function AdminNotifications({ token, nfRes, go, isAgent, flash }) {
       <Head title="Notifications" sub={`${nfRes.data.unread} unread`} right={nfRes.data.unread > 0 ? <button className="btn" onClick={() => read([])}>Mark all as read</button> : null} />
       <PushCard token={token} />
       {!isAgent && <AnnounceCard token={token} flash={flash} />}
+      {!isAgent && <SeasonCard token={token} flash={flash} />}
       <div className="stack">
         {items.map((n) => (
           <button key={n.id} className="rep-item" style={{ width: "100%", background: n.readAt ? "#fff" : "#EEF6F1" }}
@@ -663,6 +664,43 @@ function AdminNotifications({ token, nfRes, go, isAgent, flash }) {
     </>
   );
 }
+
+/* ===== season banner (Christmas, Eid, etc). Remove this function and <SeasonCard /> to drop the feature ===== */
+function SeasonCard({ token, flash }) {
+  const [f, setF] = useState(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { api("/api/admin/season", { token }).then((d) => setF(d.season)).catch(() => setF({ enabled: false, effect: "snow", emoji: "", title: "", text: "", endsAt: "" })); }, []);
+  if (!f) return null;
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  async function save(enabled) {
+    if (busy) return; setBusy(true);
+    try { const d = await api("/api/admin/season", { method: "PUT", token, body: { ...f, enabled } }); setF(d.season); flash(enabled ? "Season banner is live (can take a minute to show)" : "Season banner is off"); }
+    catch (e) { flash(e.message || "Could not save"); }
+    setBusy(false);
+  }
+  const PRESETS = [["Christmas", "🎄", "snow", "Merry Christmas from VettedHands", "Need a job done before the holidays? Request a vetted artisan in Ado-Ekiti."], ["New Year", "🎆", "confetti", "Happy New Year from VettedHands", "New year, new jobs. Find a vetted artisan near you."], ["Eid", "🌙", "sparkle", "Eid Mubarak from VettedHands", "Wishing you a blessed Eid. Need a trusted artisan? We have you covered."]];
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card-h"><h3>Season banner</h3><span className="soft">{f.enabled ? "Live on the app Home screen" : "Off"}. Shows a greeting card and a light animation, and switches itself off on the end date.</span></div>
+      <div className="stack" style={{ gap: 10 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {PRESETS.map((p) => <button key={p[0]} className="btn" type="button" onClick={() => setF((x) => ({ ...x, emoji: p[1], effect: p[2], title: p[3], text: p[4] }))}>{p[1]} {p[0]}</button>)}
+        </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <input className="note" style={{ minHeight: 0, width: 70 }} placeholder="Emoji" maxLength={8} value={f.emoji} onChange={(e) => set("emoji", e.target.value)} />
+          <input className="note" style={{ minHeight: 0, flex: 1, minWidth: 200 }} placeholder="Title" maxLength={60} value={f.title} onChange={(e) => set("title", e.target.value)} />
+        </div>
+        <textarea className="note" rows={2} placeholder="Message (up to 200 characters)" maxLength={200} value={f.text} onChange={(e) => set("text", e.target.value)} />
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <select className="search" style={{ minWidth: 0, width: "auto" }} value={f.effect} onChange={(e) => set("effect", e.target.value)}><option value="snow">Snow</option><option value="confetti">Confetti</option><option value="sparkle">Sparkle</option><option value="none">No animation</option></select>
+          <label className="soft">Ends on <input type="date" value={f.endsAt} onChange={(e) => set("endsAt", e.target.value)} /></label>
+          <button className="btn" disabled={busy} onClick={() => save(true)}>{busy ? "Saving..." : f.enabled ? "Save changes" : "Turn on"}</button>
+          {f.enabled && <button className="btn" disabled={busy} onClick={() => save(false)}>Turn off</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+/* ===== end season ===== */
 
 function AnnounceCard({ token, flash }) {
   const [title, setTitle] = useState(""); const [text, setText] = useState(""); const [who, setWho] = useState("ALL"); const [busy, setBusy] = useState(false);
