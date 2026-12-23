@@ -3535,6 +3535,7 @@ function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, 
         </div>
       </div>
 
+      <SeasonLayer />
       {bankMissing && (
   <button className="ah-ask" style={{ background: "#FBEBC8", color: "#7A4F0C" }} onClick={onBank}>
     <span><b>Add your payout account</b><small style={{ opacity: 1 }}>You need it to accept jobs and get paid.</small></span>
