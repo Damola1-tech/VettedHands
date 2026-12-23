@@ -1681,7 +1681,7 @@ function greeting() { const h = new Date().getHours(); return h < 12 ? "Good mor
 /* ===== SEASON (Christmas, Eid, etc). Controlled from Admin > Season. Delete this block and <SeasonLayer /> in HomeView to remove it for good. ===== */
 let seasonP = null;
 function loadSeason() { if (!seasonP) seasonP = api("/api/season").catch(() => ({ on: false })); return seasonP; }
-function SeasonLayer() {
+function SeasonLayer({ artisan }) {
   const [s, setS] = useState(null);
   const [gone, setGone] = useState(false);
   const cv = useRef(null);
@@ -1727,7 +1727,7 @@ function SeasonLayer() {
       {!gone && (
         <div className="hm-season">
           <span className="hm-season-e" aria-hidden="true">{s.emoji}</span>
-          <span className="hm-season-t"><b>{s.title}</b>{s.text}</span>
+          <span className="hm-season-t"><b>{artisan && s.aTitle ? s.aTitle : s.title}</b>{artisan && s.aText ? s.aText : s.text}</span>
           <button className="hm-season-x" aria-label="Dismiss" onClick={() => { try { localStorage.setItem(key, "1"); } catch (e) { /* ignore */ } setGone(true); }}><X size={15} /></button>
         </div>
       )}
@@ -3535,7 +3535,7 @@ function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, 
         </div>
       </div>
 
-      <SeasonLayer />
+      <SeasonLayer artisan />
       {bankMissing && (
   <button className="ah-ask" style={{ background: "#FBEBC8", color: "#7A4F0C" }} onClick={onBank}>
     <span><b>Add your payout account</b><small style={{ opacity: 1 }}>You need it to accept jobs and get paid.</small></span>

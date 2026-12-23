@@ -668,7 +668,7 @@ function AdminNotifications({ token, nfRes, go, isAgent, flash }) {
 /* ===== season banner (Christmas, Eid, etc). Remove this function and <SeasonCard /> to drop the feature ===== */
 function SeasonCard({ token, flash }) {
   const [f, setF] = useState(null); const [busy, setBusy] = useState(false);
-  useEffect(() => { api("/api/admin/season", { token }).then((d) => setF(d.season)).catch(() => setF({ enabled: false, effect: "snow", emoji: "", title: "", text: "", endsAt: "" })); }, []);
+  useEffect(() => { api("/api/admin/season", { token }).then((d) => setF(d.season)).catch(() => setF({ enabled: false, effect: "snow", emoji: "", title: "", text: "", aTitle: "", aText: "", endsAt: "" })); }, []);
   if (!f) return null;
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   async function save(enabled) {
@@ -683,13 +683,16 @@ function SeasonCard({ token, flash }) {
       <div className="card-h"><h3>Season banner</h3><span className="soft">{f.enabled ? "Live on the app Home screen" : "Off"}. Shows a greeting card and a light animation, and switches itself off on the end date.</span></div>
       <div className="stack" style={{ gap: 10 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {PRESETS.map((p) => <button key={p[0]} className="btn" type="button" onClick={() => setF((x) => ({ ...x, emoji: p[1], effect: p[2], title: p[3], text: p[4] }))}>{p[1]} {p[0]}</button>)}
+          {PRESETS.map((p) => <button key={p[0]} className="btn" type="button" onClick={() => setF((x) => ({ ...x, emoji: p[1], effect: p[2], title: p[3], text: p[4], aTitle: "", aText: "" }))}>{p[1]} {p[0]}</button>)}
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <input className="note" style={{ minHeight: 0, width: 70 }} placeholder="Emoji" maxLength={8} value={f.emoji} onChange={(e) => set("emoji", e.target.value)} />
           <input className="note" style={{ minHeight: 0, flex: 1, minWidth: 200 }} placeholder="Title" maxLength={60} value={f.title} onChange={(e) => set("title", e.target.value)} />
         </div>
-        <textarea className="note" rows={2} placeholder="Message (up to 200 characters)" maxLength={200} value={f.text} onChange={(e) => set("text", e.target.value)} />
+        <textarea className="note" rows={2} placeholder="Customer message (up to 200 characters)" maxLength={200} value={f.text} onChange={(e) => set("text", e.target.value)} />
+        <div className="soft">Different message for artisans (leave blank to use the one above):</div>
+        <input className="note" style={{ minHeight: 0 }} placeholder="Artisan title" maxLength={60} value={f.aTitle || ""} onChange={(e) => set("aTitle", e.target.value)} />
+        <textarea className="note" rows={2} placeholder="Artisan message (up to 200 characters)" maxLength={200} value={f.aText || ""} onChange={(e) => set("aText", e.target.value)} />
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <select className="search" style={{ minWidth: 0, width: "auto" }} value={f.effect} onChange={(e) => set("effect", e.target.value)}><option value="snow">Snow</option><option value="confetti">Confetti</option><option value="sparkle">Sparkle</option><option value="none">No animation</option></select>
           <label className="soft">Ends on <input type="date" value={f.endsAt} onChange={(e) => set("endsAt", e.target.value)} /></label>
