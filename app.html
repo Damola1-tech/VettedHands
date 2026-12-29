@@ -280,6 +280,23 @@ const trades = [
   { id: "CARPENTER", label: "Carpenter", icon: Hammer },
   { id: "CLEANER", label: "Cleaner", icon: Sparkle },
 ];
+const OUTSIDE = "Outside Ado-Ekiti";
+// Quick questions per trade. Answers are added under the job description so the artisan gets a clear brief.
+const TRADE_QS = {
+  ELECTRICIAN: [["What is the problem?", ["No power", "Sparking or burning smell", "Fan or light not working", "New wiring or installation", "Something else"]], ["Where is it?", ["Home", "Shop or office"]]],
+  PLUMBER: [["What is the issue?", ["Leak", "Blocked drain", "No water", "Toilet or shower", "New installation"]], ["Is water leaking right now?", ["Yes", "No"]]],
+  TAILOR: [["What do you need?", ["New outfit", "Alteration", "Repair", "Uniform or bulk order"]], ["Do you have the fabric?", ["Yes", "No", "Need help getting it"]]],
+  PHONE_REPAIR: [["What is wrong?", ["Cracked screen", "Battery", "Not charging", "Water damage", "Software or other"]], ["Phone brand", ["Samsung", "iPhone", "Tecno, Infinix or itel", "Other"]]],
+  LAPTOP_REPAIR: [["What is wrong?", ["Will not turn on", "Very slow", "Screen", "Battery or charging", "Software or other"]], ["Brand", ["HP", "Dell", "Lenovo", "Apple", "Other"]]],
+  PAINTER: [["What needs painting?", ["Inside", "Outside", "Both"]], ["How big is the job?", ["One room", "A few rooms", "Whole house"]]],
+  CARPENTER: [["What do you need?", ["Make furniture", "Repair", "Doors or windows", "Fittings or installation"]], ["Do you have a design or photo?", ["Yes", "No"]]],
+  CLEANER: [["What kind of cleaning?", ["Home", "Office or shop", "After construction"]], ["How big is the place?", ["Small", "Medium", "Large"]]],
+};
+function jobText(w) {
+  const qs = TRADE_QS[w.trade] || [];
+  const lines = qs.filter(([q]) => w.qa && w.qa[q]).map(([q]) => `${q} ${w.qa[q]}`);
+  return w.problem.trim() + (lines.length ? "\n\n" + lines.join("\n") : "");
+}
 const areas = ["All areas", "Main Gate", "Uba Gate", "Phase 2", "Fajuyi", "Iworoko", "Adebayo", "Satellite", "Osekita", "Aare Road", "Unity"];
 const SUPPORT_EMAIL = "hello@vettedhands.com.ng";
 const SUPPORT_WHATSAPP = "2348057604891"; 
@@ -611,7 +628,7 @@ function AuthScreen({ initialMode, intent, onBack, auth, onLegal }) {
                 <label>Phone or WhatsApp <span style={{ fontWeight: 500, color: "var(--ink-soft)" }}>(optional)</span><input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0801 234 5678" /></label>
               )}
               {mode === "register" && (
-                <label>Where are you? <span style={{ fontWeight: 500, color: "var(--ink-soft)" }}>(optional)</span><select value={area} onChange={(e) => setArea(e.target.value)}><option value="">Select your area</option>{areas.filter((a) => a !== "All areas").map((a) => <option key={a}>{a}</option>)}</select></label>
+                <label>Where are you? <span style={{ fontWeight: 500, color: "var(--ink-soft)" }}>(optional)</span><select value={area} onChange={(e) => setArea(e.target.value)}><option value="">Select your area</option>{areas.filter((a) => a !== "All areas").map((a) => <option key={a}>{a}</option>)}<option>{OUTSIDE}</option></select></label>
               )}
               {mode === "register" && (
                 <label className="auth-agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I am 18 or older and agree to the <button type="button" className="auth-link" onClick={() => onLegal("terms")}>Terms</button> and <button type="button" className="auth-link" onClick={() => onLegal("privacy")}>Privacy Policy</button>.</span></label>
@@ -880,7 +897,7 @@ useEffect(() => {
     .catch((e) => { setPayFx(null); fail(e); });
 }, []);
   const [profileOrigin, setProfileOrigin] = useState("home"); // where artisanProfile's back button returns to
-  const blankWiz = { step: 1, trade: null, problem: "", area: user.area && areas.includes(user.area) ? user.area : areas[1], when: "asap", whenDate: "", image: null, results: [], loading: false, searched: false, sort: "best" };
+  const blankWiz = { step: 1, trade: null, qa: {}, town: "", problem: "", area: user.area && (areas.includes(user.area) || user.area === OUTSIDE) ? user.area : areas[1], when: "asap", whenDate: "", image: null, results: [], loading: false, searched: false, sort: "best" };
   const [wiz, setWiz] = useState(blankWiz);
 
   function flash(msg) { setToast(msg); setTimeout(() => setToast(null), 2400); }
@@ -1141,7 +1158,7 @@ const respondLock = useRef(false);
   }
   async function requestFromProfile() {
     if (profileOrigin === "wizard" && wiz.problem.trim().length >= 10) {
-      await sendRequest(selectedArtisan.id, wiz.problem.trim(), whenText(wiz), null, wiz.image, wiz.area);
+      await sendRequest(selectedArtisan.id, jobText(wiz), whenText(wiz), null, wiz.image, wiz.area);
     } else {
       setWiz({ ...blankWiz, trade: selectedArtisan.trade, direct: selectedArtisan });
       setView("wizard");
@@ -1465,9 +1482,9 @@ await payWithPopup(d);
             onBack={() => { setView("home"); setNavTab("home"); }} />
         )}
         {view === "wizard" && (
-          <RequestFlow wiz={wiz} setWiz={setWiz} meId={user.id}
+          <RequestFlow wiz={wiz} setWiz={setWiz} meId={user.id} me={user}
             onBack={() => { if (wiz.direct) { setView("artisanProfile"); } else { setView("home"); setNavTab("home"); setWiz({ ...blankWiz }); } }}
-            onSendDirect={() => sendRequest(wiz.direct.id, wiz.problem.trim(), whenText(wiz), null, wiz.image, wiz.area)}
+            onSendDirect={() => sendRequest(wiz.direct.id, jobText(wiz), whenText(wiz), null, wiz.image, wiz.area)}
             onSelectArtisan={(a) => openArtisanProfile(a, "wizard")} />
         )}
         {view === "browse" && (
@@ -2564,7 +2581,7 @@ function matchScore(a, area) {
   return s;
 }
 
-function RequestFlow({ wiz, setWiz, meId, onBack, onSelectArtisan, onSendDirect }) {
+function RequestFlow({ wiz, setWiz, meId, me, onBack, onSelectArtisan, onSendDirect }) {
   const set = (patch) => setWiz((w) => ({ ...w, ...patch }));
   const [photoBusy, setPhotoBusy] = useState(false);
   const [sending, setSending] = useState(false);
@@ -2573,7 +2590,18 @@ function RequestFlow({ wiz, setWiz, meId, onBack, onSelectArtisan, onSendDirect 
     setSending(true);
     try { await onSendDirect(); } finally { setSending(false); }
   }
-  const formOk = wiz.trade && wiz.problem.trim().length >= 10 && (wiz.when !== "date" || !!wiz.whenDate);
+  const outside = wiz.area === OUTSIDE;
+  const [notified, setNotified] = useState(false);
+  const [notifyBusy, setNotifyBusy] = useState(false);
+  async function notifyMe() {
+    if (!me || notifyBusy) return;
+    setNotifyBusy(true);
+    try {
+      await api("/api/waitlist", { method: "POST", body: { name: me.name, email: me.email, role: "customer", source: ("outside:" + (wiz.town || "").trim()).slice(0, 40) } });
+      setNotified(true);
+    } catch (e) { setNotified(true); } finally { setNotifyBusy(false); }
+  }
+  const formOk = !outside && wiz.trade && wiz.problem.trim().length >= 10 && (wiz.when !== "date" || !!wiz.whenDate);
 
   async function pickPhoto(e) {
     const f = e.target.files[0];
@@ -2616,8 +2644,22 @@ function RequestFlow({ wiz, setWiz, meId, onBack, onSelectArtisan, onSendDirect 
 
           {!wiz.direct && <div className="rf-label">Service category</div>}
           <div className="rf-chips">
-            {(wiz.direct ? [] : trades).map((t) => <button key={t.id} type="button" className={"rf-chip" + (wiz.trade === t.id ? " on" : "")} onClick={() => set({ trade: t.id })}>{t.label}</button>)}
+            {(wiz.direct ? [] : trades).map((t) => <button key={t.id} type="button" className={"rf-chip" + (wiz.trade === t.id ? " on" : "")} onClick={() => set({ trade: t.id, qa: {} })}>{t.label}</button>)}
           </div>
+
+          {(TRADE_QS[wiz.trade] || []).length > 0 && (
+            <>
+              <div className="rf-label">A few quick questions <small>(optional)</small></div>
+              {TRADE_QS[wiz.trade].map(([q, opts]) => (
+                <div key={q} style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: 13, fontWeight: 600, margin: "0 0 6px", color: "var(--ink-soft)" }}>{q}</div>
+                  <div className="rf-chips">
+                    {opts.map((o) => <button key={o} type="button" className={"rf-chip" + (wiz.qa && wiz.qa[q] === o ? " on" : "")} onClick={() => set({ qa: { ...(wiz.qa || {}), [q]: wiz.qa && wiz.qa[q] === o ? undefined : o } })}>{o}</button>)}
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
 
           <div className="rf-label">Describe the job</div>
           <textarea className="rf-text" rows={4} maxLength={500} value={wiz.problem} onChange={(e) => set({ problem: e.target.value })} placeholder="e.g. The socket in my kitchen sparks when I plug anything in." />
@@ -2628,9 +2670,22 @@ function RequestFlow({ wiz, setWiz, meId, onBack, onSelectArtisan, onSendDirect 
             <MapPin size={18} />
             <select value={wiz.area} onChange={(e) => set({ area: e.target.value })}>
               {areas.filter((a) => a !== "All areas").map((a) => <option key={a} value={a}>{a}, Ado-Ekiti</option>)}
+              <option value={OUTSIDE}>{OUTSIDE}</option>
             </select>
             <ChevronDown size={16} />
           </label>
+          {outside && (
+            <div className="rf-note" style={{ display: "block", margin: "12px 0", padding: 14, borderRadius: 14, background: "var(--card, #fff)", border: "1px solid var(--line, #e3dccb)" }}>
+              <b>VettedHands is in Ado-Ekiti for now.</b>
+              <p style={{ margin: "6px 0 10px", fontSize: 13.5 }}>We cannot take requests from other places yet. Tell us your town and we will let you know when we reach you.</p>
+              {notified ? <p style={{ margin: 0, fontWeight: 600 }}>Thank you. We will tell you when we reach {wiz.town.trim() || "your town"}.</p> : (
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input className="ep-in" style={{ flex: 1 }} placeholder="Your town and state" maxLength={30} value={wiz.town} onChange={(e) => set({ town: e.target.value })} />
+                  <button type="button" className="rf-go" style={{ width: "auto", padding: "0 16px" }} disabled={wiz.town.trim().length < 2 || notifyBusy} onClick={notifyMe}>{notifyBusy ? "…" : "Notify me"}</button>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="rf-label">Preferred time</div>
           <div className="rf-times">
