@@ -281,6 +281,49 @@ const trades = [
   { id: "CLEANER", label: "Cleaner", icon: Sparkle },
 ];
 const OUTSIDE = "Outside Ado-Ekiti";
+const byLabel = (a, b) => String(a.label).localeCompare(String(b.label));
+// Remembers the last artisan list so Browse opens instantly while fresh data loads.
+function readArtisanCache() { try { const c = JSON.parse(localStorage.getItem("vh_artisans_v1") || "null"); if (c && Array.isArray(c.a) && Date.now() - c.t < 7 * 864e5) return c.a; } catch (e) {} return null; }
+function writeArtisanCache(a) { try { const j = JSON.stringify({ t: Date.now(), a }); if (j.length < 1500000) localStorage.setItem("vh_artisans_v1", j); } catch (e) {} }
+// Tell me when this service is available: uses the existing waitlist.
+function NotifyTrade({ me, trade }) {
+  const [state, setState] = useState("idle");
+  if (!me) return null;
+  async function go() {
+    setState("busy");
+    try { await api("/api/waitlist", { method: "POST", body: { name: me.name, email: me.email, role: "customer", source: ("trade:" + trade).slice(0, 40) } }); } catch (e) { /* still thank them */ }
+    setState("done");
+  }
+  return state === "done"
+    ? <p style={{ margin: "10px 0 0", fontWeight: 600 }}>Thank you. We will tell you when {tradeLabel(trade).toLowerCase()} is available.</p>
+    : <button type="button" className="rf-go" style={{ marginTop: 12, width: "auto", padding: "10px 18px" }} disabled={state === "busy"} onClick={go}>{state === "busy" ? "…" : `Notify me about ${tradeLabel(trade).toLowerCase()}`}</button>;
+}
+// Add-to-home-screen hint, shown once in a while.
+let deferredInstall = null;
+try { window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; window.dispatchEvent(new Event("vh-install")); }); } catch (e) {}
+function InstallHint() {
+  const [, tick] = useState(0);
+  const [hide, setHide] = useState(() => { try { const t = Number(localStorage.getItem("vh_install_dismiss") || 0); return Date.now() - t < 14 * 864e5; } catch (e) { return false; } });
+  const [ios, setIos] = useState(false);
+  useEffect(() => { const f = () => tick((n) => n + 1); window.addEventListener("vh-install", f); return () => window.removeEventListener("vh-install", f); }, []);
+  const standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  if (hide || standalone || (!deferredInstall && !isIos)) return null;
+  function close() { try { localStorage.setItem("vh_install_dismiss", String(Date.now())); } catch (e) {} setHide(true); }
+  async function add() {
+    if (deferredInstall) { try { deferredInstall.prompt(); await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; close(); }
+    else setIos(true);
+  }
+  return (
+    <div className="ah-ask" style={{ background: "#E3EFE9", color: "#0F4D3A", alignItems: "center" }}>
+      <span><b>Add VettedHands to your home screen</b><small style={{ opacity: 1 }}>{ios ? "Tap the Share button in Safari, then Add to Home Screen." : "Open it like an app, in one tap."}</small></span>
+      <span style={{ display: "flex", gap: 8 }}>
+        {!ios && <button type="button" onClick={add} style={{ background: "#0F4D3A", color: "#fff", border: 0, borderRadius: 10, padding: "8px 12px", fontWeight: 700 }}>Add</button>}
+        <button type="button" onClick={close} aria-label="Dismiss" style={{ background: "transparent", border: 0, color: "inherit" }}><X size={16} /></button>
+      </span>
+    </div>
+  );
+}
 // Quick questions per trade. Answers are added under the job description so the artisan gets a clear brief.
 const TRADE_QS = {
   ELECTRICIAN: [["What is the problem?", ["No power", "Sparking or burning smell", "Fan or light not working", "New wiring or installation", "Something else"]], ["Where is it?", ["Home", "Shop or office"]]],
@@ -848,7 +891,7 @@ function MainApp({ auth, intent }) {
   const [notifs, setNotifs] = useState([]);
   async function loadNotifs() { try { const d = await api("/api/notifications", { token }); setNotifs(d.notifications); } catch (e) { /* silent */ } }
 
-  const [allArtisans, setArtisans] = useState([]);
+  const [allArtisans, setArtisans] = useState(() => readArtisanCache() || []);
   const artisans = React.useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return allArtisans.filter((a) => {
@@ -859,7 +902,7 @@ function MainApp({ auth, intent }) {
       return words.every((w) => hay.includes(w));
     });
   }, [allArtisans, query, tradeFilter, area]);
-  const [artisansReady, setArtisansReady] = useState(false);
+  const [artisansReady, setArtisansReady] = useState(() => !!readArtisanCache());
   const [requests, setRequests] = useState([]); // student: "mine" / artisan: "incoming"
   const [openGroups, setOpenGroups] = useState([]);
   const [legalBack, setLegalBack] = useState("help");
@@ -913,7 +956,7 @@ useEffect(() => {
   async function loadArtisans() {
     try {
       const d = await api("/api/artisans");
-      setArtisans(d.artisans); setArtisansReady(true);
+      setArtisans(d.artisans); setArtisansReady(true); writeArtisanCache(d.artisans);
     } catch (e) { setArtisansReady(true); fail(e); }
   }
   async function loadRequests() {
@@ -1488,7 +1531,7 @@ await payWithPopup(d);
             onSelectArtisan={(a) => openArtisanProfile(a, "wizard")} />
         )}
         {view === "browse" && (
-          <BrowseView query={query} setQuery={setQuery} tradeFilter={tradeFilter} setTradeFilter={setTradeFilter}
+          <BrowseView me={user} query={query} setQuery={setQuery} tradeFilter={tradeFilter} setTradeFilter={setTradeFilter}
             area={area} setArea={setArea} filtered={artisans} allTrades={allArtisans.map((a) => a.trade)} loading={!artisansReady}
             onBack={() => { setTradeFilter(null); setView("home"); setNavTab("home"); }} onOpenProfile={(a) => openArtisanProfile(a, "browse")} />
         )}
@@ -1690,7 +1733,7 @@ const homeExtraTrades = [
   { id: "CARPENTER", label: "Carpenter", icon: Hammer },
   { id: "CLEANER", label: "Cleaner", icon: Sparkle },
 ];
-const getHomeTrades = () => [...trades, ...homeExtraTrades.filter((e) => !trades.some((t) => t.id === e.id))];
+const getHomeTrades = () => [...trades, ...homeExtraTrades.filter((e) => !trades.some((t) => t.id === e.id))].sort(byLabel);
 const HOME_TINTS = [["#E3EFE9", "#0F4D3A"], ["#FBEBC8", "#8A5A12"], ["#DDE9F4", "#1F5A8A"], ["#F6E1DA", "#9A3B26"], ["#ECE7D8", "#4A4636"]];
 function tintFor(id = "") { let h = 0; for (const c of id) h += c.charCodeAt(0); return HOME_TINTS[h % HOME_TINTS.length]; }
 function greeting() { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; }
@@ -1772,6 +1815,7 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
       </label>
 
       <SeasonLayer />
+      <InstallHint />
       {showJoin && (
         <button className="hm-join" onClick={onJoin}>
           <span><b>Are you an artisan?</b>Apply to join VettedHands and get customers.</span>
@@ -1861,7 +1905,7 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
 }
 
 /* ---------------- Browse ---------------- */
-function BrowseView({ query, setQuery, tradeFilter, setTradeFilter, area, setArea, filtered, allTrades = [], loading, onBack, onOpenProfile }) {
+function BrowseView({ me, query, setQuery, tradeFilter, setTradeFilter, area, setArea, filtered, allTrades = [], loading, onBack, onOpenProfile }) {
   const [onlyOn, setOnlyOn] = useState(false);
   const [sort, setSort] = useState("rating");
   const [top4, setTop4] = useState(false);
@@ -1880,7 +1924,7 @@ function BrowseView({ query, setQuery, tradeFilter, setTradeFilter, area, setAre
       <div className="bw-search"><Search size={17} /><input placeholder="Search a name, trade or what they do" value={query} onChange={(e) => setQuery(e.target.value)} />{query && <button onClick={() => setQuery("")} aria-label="Clear"><X size={15} /></button>}</div>
       <div className="chip-row">
         <button className={"chip" + (!tradeFilter ? " chip--active" : "")} onClick={() => setTradeFilter(null)}>All</button>
-        {[...trades.map((t) => ({ id: t.id, label: t.label })), ...[...new Set(allTrades)].filter((id) => !trades.some((t) => t.id === id)).map((id) => ({ id, label: tradeLabel(id) }))].map((t) => <button key={t.id} className={"chip" + (tradeFilter === t.id ? " chip--active" : "")} onClick={() => setTradeFilter(t.id)}>{t.label}</button>)}
+        {[...trades.map((t) => ({ id: t.id, label: t.label })), ...[...new Set(allTrades)].filter((id) => !trades.some((t) => t.id === id)).map((id) => ({ id, label: tradeLabel(id) }))].sort(byLabel).map((t) => <button key={t.id} className={"chip" + (tradeFilter === t.id ? " chip--active" : "")} onClick={() => setTradeFilter(t.id)}>{t.label}</button>)}
       </div>
       <div className="bw-tools">
       <div className="bw-row">
@@ -1895,7 +1939,7 @@ function BrowseView({ query, setQuery, tradeFilter, setTradeFilter, area, setAre
       </div>
       <div className="hm-list bw-list">
         {list.length === 0 && loading && <SkeletonCards />}
-        {list.length === 0 && !loading && <div className="empty"><div className="empty-title">{savedOnly ? "No saved artisans yet" : "No one matches yet"}</div><div className="empty-sub">{savedOnly ? "Tap the heart on an artisan to save them here." : `Try a different area or trade${onlyOn || top4 ? ", or clear the filters" : ""}.`}</div></div>}
+        {list.length === 0 && !loading && <div className="empty"><div className="empty-title">{savedOnly ? "No saved artisans yet" : "No one matches yet"}</div><div className="empty-sub">{savedOnly ? "Tap the heart on an artisan to save them here." : `Try a different area or trade${onlyOn || top4 ? ", or clear the filters" : ""}.`}</div>{tradeFilter && !savedOnly && !query && <NotifyTrade me={me} trade={tradeFilter} />}</div>}
         {list.map((a) => <ArtisanCard key={a.id} artisan={a} onOpen={() => onOpenProfile(a)} />)}
       </div>
     </div>
@@ -2347,7 +2391,7 @@ function ShareRow({ a, mine }) {
   const url = `https://vettedhands.com.ng/?a=${a.id}`;
   const trade = tradeLabel(a.trade).toLowerCase();
   const text = mine
-    ? `Hire me on VettedHands. I'm a vetted ${trade} in ${a.area}, Ado-Ekiti. See my reviews and book safely: your payment is held until the job is done. ${url}`
+    ? `Hire me on VettedHands. I'm a vetted ${trade} in ${a.area}, Ado-Ekiti. See my profile and reviews, then send me a request. Your payment is held until the job is done. ${url}`
     : `I found ${a.user.name}, a vetted ${trade} on VettedHands (${fmtStars(a.rating)} stars). Your payment is held safely until the job is done. ${url}`;
   async function copy() { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch (e) { /* ignore */ } }
   return (
@@ -2359,15 +2403,15 @@ function ShareRow({ a, mine }) {
 }
 /* Signed-out browse: people can look at vetted artisans before making an account */
 function PublicBrowse({ onBack, onJoin }) {
-  const [all, setAll] = useState(null);
+  const [all, setAll] = useState(() => readArtisanCache());
   const [trade, setTrade] = useState(null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
   useEffect(() => {
-    api("/api/artisans").then((d) => setAll(d.artisans || [])).catch(() => setAll([]));
+    api("/api/artisans").then((d) => { setAll(d.artisans || []); writeArtisanCache(d.artisans || []); }).catch(() => setAll((x) => x || []));
   }, []);
   if (open) return <PublicArtisan id={open} onJoin={onJoin} onClose={() => setOpen(null)} />;
-  const present = all ? [...new Set(all.map((a) => a.trade))] : [];
+  const present = all ? [...new Set(all.map((a) => a.trade))].sort((x, y) => tradeLabel(x).localeCompare(tradeLabel(y))) : [];
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = all ? all.filter((a) => (!trade || a.trade === trade) && words.every((w) => [a.user && a.user.name, tradeLabel(a.trade), a.trade, a.bio, a.area].join(" ").toLowerCase().includes(w))) : null;
   if (list) list.sort((x, y) => (Number(!!y.online) - Number(!!x.online)) || (y.rating || 0) - (x.rating || 0));
@@ -2644,7 +2688,7 @@ function RequestFlow({ wiz, setWiz, meId, me, onBack, onSelectArtisan, onSendDir
 
           {!wiz.direct && <div className="rf-label">Service category</div>}
           <div className="rf-chips">
-            {(wiz.direct ? [] : trades).map((t) => <button key={t.id} type="button" className={"rf-chip" + (wiz.trade === t.id ? " on" : "")} onClick={() => set({ trade: t.id, qa: {} })}>{t.label}</button>)}
+            {(wiz.direct ? [] : [...trades].sort(byLabel)).map((t) => <button key={t.id} type="button" className={"rf-chip" + (wiz.trade === t.id ? " on" : "")} onClick={() => set({ trade: t.id, qa: {} })}>{t.label}</button>)}
           </div>
 
           {(TRADE_QS[wiz.trade] || []).length > 0 && (
@@ -2729,6 +2773,7 @@ function RequestFlow({ wiz, setWiz, meId, me, onBack, onSelectArtisan, onSendDir
               <div className="rf-empty-ic"><MapPin size={26} /></div>
               <b>No artisans available for this service right now.</b>
               <p>Nobody vetted for {tradeLabel(wiz.trade)} is listed in Ado-Ekiti yet. Try another service, or check back soon.</p>
+              <NotifyTrade me={me} trade={wiz.trade} />
               <button className="rf-ghost" onClick={() => set({ step: 1 })}>Try another service</button>
             </div>
           )}
@@ -3562,6 +3607,27 @@ function repeatStats(requests, meId) {
   return { total: ids.length, repeat: rep.length, repeatIds: new Set(rep) };
 }
 
+function ProfileMeter({ user, ap, bankMissing, onOpenMe }) {
+  const items = [
+    ["Add a profile photo", !!user.avatarUrl],
+    ["Write a short bio (20+ letters)", String(ap.bio || "").trim().length >= 20],
+    ["Add your phone number", !!String(ap.phone || "").trim()],
+    ["Add 3 photos of your work", (ap.photos || []).length >= 3],
+    ["Add your Instagram or social handle", !!String(ap.socialHandle || "").trim()],
+    ["Add your payout account", !bankMissing],
+  ];
+  const done = items.filter((i) => i[1]).length;
+  if (done === items.length) return null;
+  const pct = Math.round((done / items.length) * 100);
+  const next = items.find((i) => !i[1])[0];
+  return (
+    <button type="button" className="ah-ask" style={{ display: "block", textAlign: "left", width: "100%" }} onClick={onOpenMe}>
+      <b>Your profile is {pct}% complete</b>
+      <span style={{ display: "block", height: 8, borderRadius: 8, background: "rgba(0,0,0,.1)", margin: "8px 0" }}><span style={{ display: "block", height: 8, borderRadius: 8, width: pct + "%", background: "#0F4D3A" }} /></span>
+      <small style={{ display: "block", opacity: 1 }}>Next: {next}. Complete profiles get more requests.</small>
+    </button>
+  );
+}
 function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, hasAlerts, onOpenMe, onRespond, onOpenTrack, onOpenRequests, onRequestArtisan, onOpenBlog, bankMissing, onBank }) {
   const ap = user.artisanProfile;
   const first = user.name.split(" ")[0];
@@ -3591,6 +3657,7 @@ function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, 
       </div>
 
       <SeasonLayer artisan />
+      <InstallHint />
       {bankMissing && (
   <button className="ah-ask" style={{ background: "#FBEBC8", color: "#7A4F0C" }} onClick={onBank}>
     <span><b>Add your payout account</b><small style={{ opacity: 1 }}>You need it to accept jobs and get paid.</small></span>
@@ -3612,10 +3679,18 @@ function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, 
         <small>Only you control this. We never mark you available on your behalf.</small>
       </div>
 
+      <ProfileMeter user={user} ap={ap} bankMissing={bankMissing} onOpenMe={onOpenMe} />
+
       <div className="ah-stats">
         <div><b>{ap.jobsCompleted}</b><span>Jobs completed</span></div>
         <div><b>{fmtStars(ap.rating)}</b><span>Rating</span></div>
         <div><b>{rs.repeat}</b><span>Repeat customers</span></div>
+      </div>
+
+      <div className="ah-ask" style={{ display: "block" }}>
+        <b>Get more customers</b>
+        <small style={{ display: "block", opacity: 1, margin: "2px 0 8px" }}>Share your page on WhatsApp. People can see your work and send you a request.</small>
+        <ShareRow a={{ ...ap, user: { name: user.name } }} mine />
       </div>
 
       <button className="ah-ask" onClick={onRequestArtisan}>
@@ -4384,7 +4459,7 @@ function ApplyView({ user, onBack, onApply }) {
       <div className="rf-label">Phone / WhatsApp</div>
       <input className="apl-in" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 0803 000 0000" />
       <div className="rf-label">Trade</div>
-      <div className="rf-chips">{trades.map((t) => <button key={t.id} type="button" className={"rf-chip" + (trade === t.id ? " on" : "")} onClick={() => setTrade(t.id)}>{t.label}</button>)}</div>
+      <div className="rf-chips">{[...trades].sort(byLabel).map((t) => <button key={t.id} type="button" className={"rf-chip" + (trade === t.id ? " on" : "")} onClick={() => setTrade(t.id)}>{t.label}</button>)}</div>
       <div className="rf-label">Years of experience</div>
       <input className="apl-in" type="number" min="0" max="60" value={years} onChange={(e) => setYears(e.target.value)} placeholder="e.g. 5" />
       <div className="rf-label">Location</div>
@@ -5534,7 +5609,7 @@ function UserProfileView({ startWithForm, user, isArtisan, application, incoming
           {!application && !showForm && <button className="artisan-cta" onClick={() => setShowForm(true)}><Hammer size={17} /> Become a vetted artisan on VettedHands</button>}
           {!application && showForm && (
             <div className="form form--card">
-              <label>Trade<select value={trade} onChange={(e) => setTrade(e.target.value)}>{trades.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
+              <label>Trade<select value={trade} onChange={(e) => setTrade(e.target.value)}>{[...trades].sort(byLabel).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></label>
               <label>Tell customers about your work<textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="At least 10 characters…" /></label>
               <label>Phone / WhatsApp number<input required type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="text-input" placeholder="e.g. 0803xxxxxxx" /></label>
               <label>Social media username (Instagram, Facebook, or Twitter/X)<input value={socialHandle} onChange={(e) => setSocialHandle(e.target.value)} className="text-input" placeholder="e.g. @tunde_electrics" /></label>
