@@ -281,6 +281,26 @@ const trades = [
   { id: "CLEANER", label: "Cleaner", icon: Sparkle },
 ];
 const OUTSIDE = "Outside Ado-Ekiti";
+// A short burst of confetti for happy moments. Skipped when the phone asks for less motion.
+function celebrate() {
+  try {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = document.createElement("canvas");
+    const W = (c.width = window.innerWidth), H = (c.height = window.innerHeight);
+    c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9998";
+    document.body.appendChild(c);
+    const g = c.getContext("2d");
+    const cols = ["#0F4D3A", "#E8B84A", "#7FB69E", "#F0C9B8", "#FFFFFF"];
+    const ps = Array.from({ length: 70 }, () => ({ x: W / 2 + (Math.random() - 0.5) * 120, y: H * 0.35, vx: (Math.random() - 0.5) * 9, vy: -Math.random() * 9 - 3, r: Math.random() * 6 + 3, c: cols[(Math.random() * cols.length) | 0], a: Math.random() * 6 }));
+    const t0 = performance.now();
+    (function frame(t) {
+      const k = t - t0;
+      g.clearRect(0, 0, W, H);
+      ps.forEach((p) => { p.vy += 0.28; p.x += p.vx; p.y += p.vy; p.a += 0.2; g.globalAlpha = Math.max(0, 1 - k / 1800); g.fillStyle = p.c; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillRect(-p.r / 2, -p.r / 3, p.r, p.r * 0.6); g.restore(); });
+      if (k < 1800) requestAnimationFrame(frame); else c.remove();
+    })(t0);
+  } catch (e) { /* never block the screen */ }
+}
 const byLabel = (a, b) => String(a.label).localeCompare(String(b.label));
 // Remembers the last artisan list so Browse opens instantly while fresh data loads.
 function readArtisanCache() { try { const c = JSON.parse(localStorage.getItem("vh_artisans_v1") || "null"); if (c && Array.isArray(c.a) && Date.now() - c.t < 7 * 864e5) return c.a; } catch (e) {} return null; }
@@ -1394,7 +1414,8 @@ await payWithPopup(d);
     try {
       const d = await api(`/api/requests/${requestId}/complete`, { method: "PATCH", token, body: { rating, reviewText } });
       setRequests((prev) => prev.map((r) => (r.id === requestId ? d.request : r)));
-      flash("Job marked complete");
+      celebrate();
+      flash("Thank you for your review. It helps others choose well.");
       return true;
     } catch (e) { fail(e); }
   }
@@ -1520,7 +1541,7 @@ await payWithPopup(d);
     try {
       const d = await api("/api/profile/artisan", { method: "PATCH", token, body: fields });
       setUser((u) => ({ ...u, artisanProfile: { ...u.artisanProfile, ...d.artisan } }));
-      flash("Profile saved");
+      flash("Saved. Your profile is looking good!");
       return true;
     } catch (e) { fail(e); return false; }
   }
@@ -1528,7 +1549,7 @@ await payWithPopup(d);
     try {
       const d = await api("/api/profile/avatar", { method: "POST", token, body: { image } });
       setUser((u) => ({ ...u, avatarUrl: d.avatarUrl }));
-      flash("Photo updated");
+      flash("Lovely! Photo updated.");
     } catch (e) { fail(e); }
   }
   async function removeArtisanPhoto(photoId) {
@@ -1999,7 +2020,7 @@ function BrowseView({ me, query, setQuery, tradeFilter, setTradeFilter, area, se
       </div>
       <div className="hm-list bw-list">
         {list.length === 0 && loading && <SkeletonCards />}
-        {list.length === 0 && !loading && <div className="empty"><div className="empty-title">{savedOnly ? "No saved artisans yet" : "No one matches yet"}</div><div className="empty-sub">{savedOnly ? "Tap the heart on an artisan to save them here." : `Try a different area or trade${onlyOn || top4 ? ", or clear the filters" : ""}.`}</div>{tradeFilter && !savedOnly && !query && <NotifyTrade me={me} trade={tradeFilter} />}</div>}
+        {list.length === 0 && !loading && <div className="empty"><div className="empty-title">{savedOnly ? "No saved artisans yet, and that is okay" : "Nothing here yet, and that is okay"}</div><div className="empty-sub">{savedOnly ? "Tap the heart on an artisan to save them here." : `Try a different area or trade${onlyOn || top4 ? ", or clear the filters" : ""}.`}</div>{tradeFilter && !savedOnly && !query && <NotifyTrade me={me} trade={tradeFilter} />}</div>}
         {list.map((a) => <ArtisanCard key={a.id} artisan={a} onOpen={() => onOpenProfile(a)} />)}
       </div>
     </div>
@@ -2953,11 +2974,12 @@ function RequestView({ artisan, openJobGroups, initialJob, onBack, onSend }) {
 }
 
 function RequestSentView({ artisan, onDone, onMessage }) {
+  useEffect(() => { celebrate(); }, []);
   return (
     <div className="screen screen--center">
       <div className="sent-icon"><CheckCircle2 size={40} /></div>
-      <div className="sent-title">Request sent to {artisan.user.name}</div>
-      <div className="sent-sub">You'll be notified once they respond.</div>
+      <div className="sent-title">Nice! Your request is on its way to {artisan.user.name.split(" ")[0]}</div>
+      <div className="sent-sub">We will tell you the moment they reply.</div>
       <button className="primary-btn" onClick={onMessage}>Open conversation</button>
       <button className="ghost-btn ghost-btn--wide" onClick={onDone}>Back to home</button>
     </div>
@@ -3631,7 +3653,7 @@ function RequestsListViewOld({ requests, user, onOpen, onRespond }) {
     <div className="screen">
       <div className="topbar"><div className="topbar-title" style={{ textAlign: "left", paddingLeft: 4 }}>Your requests</div></div>
       <div className="feed feed--scroll">
-        {requests.length === 0 && <div className="empty"><div className="empty-title">Nothing yet</div><div className="empty-sub">Requests you send or receive show up here.</div></div>}
+        {requests.length === 0 && <div className="empty"><div className="empty-title">Nothing here yet, and that is okay</div><div className="empty-sub">Requests you send or receive will show up here.</div></div>}
         {requests.map((r) => {
           const iAmArtisanSide = r.artisanProfile.user.id === user.id;
           const other = iAmArtisanSide ? r.student : r.artisanProfile.user;
@@ -3840,7 +3862,7 @@ function ArtisanOwnProfile({ user, requests, myReviews, onAddPhoto, onRemovePhot
             </label>
           )}
         </div>
-        <p>Customers see these as Recent work. Up to 6 photos.</p>
+        <p>{photos.length === 0 ? "Show your best work. Artisans with photos get noticed first. Add up to 6." : "Customers see these as Recent work. Up to 6 photos."}</p>
       </div>
       {ap.cacVerified === false && (
         <div className="info-note" style={{ margin: "0 16px 14px" }}>
@@ -4616,6 +4638,7 @@ function ApplyView({ user, onBack, onApply }) {
 }
 
 function VettedWelcome({ user, onOpen }) {
+  useEffect(() => { celebrate(); }, []);
   const ap = user.artisanProfile;
   const first = user.name.split(" ")[0];
   const checks = [[true, "Identity verified"], [(ap.photos || []).length >= 3, "Upload at least 3 work photos"], [!!ap.online, "Set yourself available"]];
