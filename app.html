@@ -1905,16 +1905,23 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
 }
 
 /* ---------------- Browse ---------------- */
+const nameKey = (a) => String((a.user && a.user.name) || "").trim().toLowerCase();
+function sortArtisans(list, mode) {
+  const byName = (x, y) => nameKey(x).localeCompare(nameKey(y));
+  if (mode === "rating") return list.sort((x, y) => (Number(!!y.isPro) - Number(!!x.isPro)) || (y.rating || 0) - (x.rating || 0) || byName(x, y));
+  if (mode === "jobs") return list.sort((x, y) => (Number(!!y.isPro) - Number(!!x.isPro)) || (y.jobsCompleted || 0) - (x.jobsCompleted || 0) || byName(x, y));
+  return list.sort(byName);
+}
 function BrowseView({ me, query, setQuery, tradeFilter, setTradeFilter, area, setArea, filtered, allTrades = [], loading, onBack, onOpenProfile }) {
   const [onlyOn, setOnlyOn] = useState(false);
-  const [sort, setSort] = useState("rating");
+  const [sort, setSort] = useState("az");
   const [top4, setTop4] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const { ids: savedIds } = React.useContext(EngageCtx);
   let list = onlyOn ? filtered.filter((a) => a.online) : filtered.slice();
   if (top4) list = list.filter((a) => (a.rating || 0) >= 4);
   if (savedOnly) list = list.filter((a) => savedIds.includes(a.id));
-  list.sort((x, y) => (Number(!!y.isPro) - Number(!!x.isPro)) || (sort === "jobs" ? y.jobsCompleted - x.jobsCompleted : (y.rating || 0) - (x.rating || 0)));
+  sortArtisans(list, sort);
   return (
     <div className="screen">
       <div className="bw-head">
@@ -1929,7 +1936,7 @@ function BrowseView({ me, query, setQuery, tradeFilter, setTradeFilter, area, se
       <div className="bw-tools">
       <div className="bw-row">
         <label className="bw-area"><MapPin size={14} /><select value={area} onChange={(e) => setArea(e.target.value)}>{areas.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
-        <select className="bw-sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort"><option value="rating">Top rated</option><option value="jobs">Most jobs</option></select>
+        <select className="bw-sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort"><option value="az">A to Z</option><option value="rating">Top rated</option><option value="jobs">Most jobs</option></select>
       </div>
       <div className="bw-row bw-row--chips">
         <button className={"bw-on" + (onlyOn ? " bw-on--yes" : "")} onClick={() => setOnlyOn(!onlyOn)}><i />Available now</button>
@@ -2407,6 +2414,8 @@ function PublicBrowse({ onBack, onJoin }) {
   const [trade, setTrade] = useState(null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(null);
+  const [sort, setSort] = useState("az");
+  const [onlyOn, setOnlyOn] = useState(false);
   useEffect(() => {
     api("/api/artisans").then((d) => { setAll(d.artisans || []); writeArtisanCache(d.artisans || []); }).catch(() => setAll((x) => x || []));
   }, []);
@@ -2414,7 +2423,7 @@ function PublicBrowse({ onBack, onJoin }) {
   const present = all ? [...new Set(all.map((a) => a.trade))].sort((x, y) => tradeLabel(x).localeCompare(tradeLabel(y))) : [];
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const list = all ? all.filter((a) => (!trade || a.trade === trade) && words.every((w) => [a.user && a.user.name, tradeLabel(a.trade), a.trade, a.bio, a.area].join(" ").toLowerCase().includes(w))) : null;
-  if (list) list.sort((x, y) => (Number(!!y.online) - Number(!!x.online)) || (y.rating || 0) - (x.rating || 0));
+  const shown = list ? sortArtisans(onlyOn ? list.filter((a) => a.online) : list, sort) : null;
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative" }}>
       <div style={{ maxWidth: 720, margin: "0 auto", padding: "0 4px 0" }}>
@@ -2427,10 +2436,15 @@ function PublicBrowse({ onBack, onJoin }) {
           <button className={"chip" + (!trade ? " chip--active" : "")} onClick={() => setTrade(null)}>All</button>
           {present.map((id) => <button key={id} className={"chip" + (trade === id ? " chip--active" : "")} onClick={() => setTrade(id)}>{tradeLabel(id)}</button>)}
         </div>
+        <div className="bw-row bw-row--chips" style={{ marginTop: 10, alignItems: "center" }}>
+          <button className={"bw-on" + (onlyOn ? " bw-on--yes" : "")} onClick={() => setOnlyOn(!onlyOn)}><i />Available now</button>
+          <select className="bw-sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort"><option value="az">A to Z</option><option value="rating">Top rated</option><option value="jobs">Most jobs</option></select>
+          {shown && <span style={{ marginLeft: "auto", fontSize: 12.5, color: "var(--ink-soft)" }}>{shown.length} shown</span>}
+        </div>
         <div className="hm-list bw-list" style={{ marginTop: 14 }}>
-          {list === null && <SkeletonCards />}
-          {list && list.map((a) => <ArtisanCard key={a.id} artisan={a} onOpen={() => setOpen(a.id)} />)}
-          {list && list.length === 0 && (all && all.length > 0
+          {shown === null && <SkeletonCards />}
+          {shown && shown.map((a) => <ArtisanCard key={a.id} artisan={a} onOpen={() => setOpen(a.id)} />)}
+          {shown && shown.length === 0 && (all && all.length > 0
             ? <div className="hm-empty">No one matches that yet. Try another word, or clear the search.</div>
             : <div className="hm-empty">We are adding checked artisans in Ado-Ekiti now. Create a free account, send a request, and we will match you as soon as someone is available.</div>)}
         </div>
