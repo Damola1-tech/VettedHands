@@ -299,6 +299,29 @@ function NotifyTrade({ me, trade }) {
     : <button type="button" className="rf-go" style={{ marginTop: 12, width: "auto", padding: "10px 18px" }} disabled={state === "busy"} onClick={go}>{state === "busy" ? "…" : `Notify me about ${tradeLabel(trade).toLowerCase()}`}</button>;
 }
 // Add-to-home-screen hint, shown once in a while.
+function UpdateBar() {
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    let base = "", last = 0;
+    const sig = async () => { try { const r = await fetch(window.location.pathname, { method: "HEAD", cache: "no-store" }); return r.headers.get("etag") || r.headers.get("last-modified") || ""; } catch (e) { return ""; } };
+    sig().then((x) => { base = x; });
+    const check = async () => {
+      if (document.visibilityState !== "visible" || !base || Date.now() - last < 600000) return;
+      last = Date.now();
+      const x = await sig();
+      if (x && x !== base) setStale(true);
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, []);
+  if (!stale) return null;
+  return (
+    <div style={{ position: "fixed", left: 12, right: 12, bottom: "calc(84px + env(safe-area-inset-bottom))", zIndex: 60, background: "#0F4D3A", color: "#fff", borderRadius: 14, padding: "12px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
+      <span style={{ fontSize: 14 }}>A new version is ready.</span>
+      <button type="button" onClick={() => window.location.reload()} style={{ background: "#fff", color: "#0F4D3A", border: 0, borderRadius: 10, padding: "8px 14px", fontWeight: 700 }}>Refresh</button>
+    </div>
+  );
+}
 let deferredInstall = null;
 try { window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; window.dispatchEvent(new Event("vh-install")); }); } catch (e) {}
 function InstallHint() {
@@ -346,7 +369,20 @@ const SUPPORT_WHATSAPP = "2348057604891";
 const reportReasonsCustomer = ["Didn't show up", "Poor quality of work", "Overcharged", "Unprofessional conduct", "Other"];
 const reportReasonsArtisan = ["Customer unavailable", "Wrong job description", "Customer issue", "Other"];
 
-function Face({ u }) { return u && u.avatarUrl ? <img className="face" src={u.avatarUrl} alt="" /> : initials((u && u.name) || ""); }
+// Trade icon avatar for people without a photo. Unknown trades fall back to initials.
+function tradeIcon(t) {
+  const core = trades.find((x) => x.id === t);
+  if (core) return core.icon;
+  const l = String(tradeLabel(t) || "").toLowerCase();
+  const map = [["barber", Scissors], ["tailor", Scissors], ["fashion", Scissors], ["clean", Sparkle], ["paint", PaintRoller], ["phone", Smartphone], ["laptop", Laptop], ["electric", Zap], ["plumb", Droplet], ["carpent", Hammer], ["furniture", Hammer]];
+  const hit = map.find(([k]) => l.includes(k));
+  return hit ? hit[1] : null;
+}
+function Face({ u, trade }) {
+  if (u && u.avatarUrl) return <img className="face" src={u.avatarUrl} alt="" />;
+  const Ic = trade ? tradeIcon(trade) : null;
+  return Ic ? <Ic size={22} /> : initials((u && u.name) || "");
+}
 const playPing = (() => {
   let ctx = null;
   const unlock = () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); } catch (e) {} };
@@ -450,6 +486,7 @@ function Landing({ onSignIn, onStart, onBrowse, onLegal }) {
           <div className="wl-foot">
             <button onClick={() => onLegal("privacy")}>Privacy</button><span>·</span><button onClick={() => onLegal("terms")}>Terms</button><span>·</span><a href={"mailto:" + SUPPORT_EMAIL}>Support</a>
           </div>
+          <div style={{ textAlign: "center", fontSize: 12, opacity: 0.7, marginTop: 10 }}>From VettedHands Limited · RC 9997639</div>
         </div>
       </div>
     </div>
@@ -684,6 +721,7 @@ function AuthScreen({ initialMode, intent, onBack, auth, onLegal }) {
             )}
           </>
         )}
+        <div style={{ textAlign: "center", fontSize: 12, color: "var(--ink-soft)", marginTop: 18 }}>From VettedHands Limited · RC 9997639</div>
       </div>
     </div>
   );
@@ -1816,6 +1854,7 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
 
       <SeasonLayer />
       <InstallHint />
+      <UpdateBar />
       {showJoin && (
         <button className="hm-join" onClick={onJoin}>
           <span><b>Are you an artisan?</b>Apply to join VettedHands and get customers.</span>
@@ -1878,7 +1917,7 @@ function HomeView({ user, isArtisan, requests, myReviews, area, setArea, onlineN
         {onlineNow.slice(0, 3).map((a) => { const [bg, fg] = tintFor(a.id); return (
           <button key={a.id} className="hm-ac" onClick={() => onOpenProfile(a)}>
             <div className="hm-ac-top">
-              <span className="hm-ac-av" style={{ background: bg, color: fg }}><Face u={a.user} /></span>
+              <span className="hm-ac-av" style={{ background: bg, color: fg }}><Face u={a.user} trade={a.trade} /></span>
               <div className="hm-ac-id">
                 <div className="hm-ac-name"><span className="hm-ac-nm">{a.user.name}</span><ShieldCheck size={15} fill="#0F4D3A" stroke="#fff" /></div>
                 <div className="hm-ac-trade">{tradeLabel(a.trade)}{a.isPro && <span className="badge badge--pro hm-ac-mem">Member</span>}</div>
@@ -2043,7 +2082,7 @@ function ArtisanCard({ artisan: a, onOpen }) {
     <div className="hm-ac-wrap">
     <button className="hm-ac" onClick={onOpen}>
       <div className="hm-ac-top">
-        <span className="hm-ac-av" style={{ background: bg, color: fg }}><Face u={a.user} /></span>
+        <span className="hm-ac-av" style={{ background: bg, color: fg }}><Face u={a.user} trade={a.trade} /></span>
         <div className="hm-ac-id">
           <div className="hm-ac-name"><span className="hm-ac-nm">{a.user.name}</span><ShieldCheck size={15} fill="#0F4D3A" stroke="#fff" /></div>
           <div className="hm-ac-trade">{tradeLabel(a.trade)}{top ? " · Top Rated" : ""}{a.founding ? " · ★ Founding" : ""}{a.isPro && <span className="badge badge--pro hm-ac-mem">Member</span>}</div>
@@ -2052,7 +2091,7 @@ function ArtisanCard({ artisan: a, onOpen }) {
       </div>
       <div className="hm-ac-meta">
         <b><Star size={13} fill="#B5651D" stroke="none" /> {fmtStars(a.rating)}</b>
-        <span>{a.jobsCompleted} jobs completed</span>
+        <span>{a.jobsCompleted > 0 ? `${a.jobsCompleted} jobs completed` : "New on VettedHands"}</span>
         <span><MapPin size={13} /> {a.area}</span>
       </div>
     </button>
@@ -2500,7 +2539,7 @@ function ArtisanProfileView({ artisan: a, canRequest, summary, banner, footer, o
           {canRequest && <FavHeart id={a.id} className="fav-btn--hero" />}
         </div>
         <div className="ap-id">
-          <span className="ap-av">{a.user.avatarUrl ? <img src={a.user.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : initials(a.user.name)}</span>
+          <span className="ap-av">{a.user.avatarUrl ? <img src={a.user.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : (tradeIcon(a.trade) ? React.createElement(tradeIcon(a.trade), { size: 34 }) : initials(a.user.name))}</span>
           <div>
             <div className="ap-name">{a.user.name}</div>
             <div className="ap-trade">{tradeLabel(a.trade)}{a.yearsExperience ? ` · ${a.yearsExperience} years` : ""} · {a.area}, Ado-Ekiti</div>
@@ -3672,6 +3711,7 @@ function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, 
 
       <SeasonLayer artisan />
       <InstallHint />
+      <UpdateBar />
       {bankMissing && (
   <button className="ah-ask" style={{ background: "#FBEBC8", color: "#7A4F0C" }} onClick={onBank}>
     <span><b>Add your payout account</b><small style={{ opacity: 1 }}>You need it to accept jobs and get paid.</small></span>
@@ -3694,6 +3734,13 @@ function ArtisanHome({ user, requests, myReviews, onToggleOnline, onOpenNotifs, 
       </div>
 
       <ProfileMeter user={user} ap={ap} bankMissing={bankMissing} onOpenMe={onOpenMe} />
+
+      {ap.jobsCompleted === 0 && requests.length === 0 && (
+        <div className="ah-ask" style={{ display: "block", background: "#E3EFE9", color: "#0F4D3A" }}>
+          <b>You are listed on VettedHands</b>
+          <small style={{ display: "block", opacity: 1, marginTop: 4, lineHeight: 1.45 }}>When a customer near you needs your service, they will send you a request and we will notify you straight away. Keep notifications on and share your page to get your first job sooner.</small>
+        </div>
+      )}
 
       <div className="ah-stats">
         <div><b>{ap.jobsCompleted}</b><span>Jobs completed</span></div>
