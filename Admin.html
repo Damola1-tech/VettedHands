@@ -765,6 +765,7 @@ function Applications({ token, go }) {
 
 function ApplicationDetail({ token, id, go, flash, refreshStats, openImage }) {
   const res = useFetch(token, `/api/admin/applications/${id}`);
+  const svcRes = useFetch(token, "/api/admin/services");
   const [identityOk, setIdentityOk] = useState(false);
   const [skillOk, setSkillOk] = useState(false);
   const [cacOk, setCacOk] = useState(false);
@@ -784,6 +785,18 @@ function ApplicationDetail({ token, id, go, flash, refreshStats, openImage }) {
       flash(status === "APPROVED" ? `${a.user.name} approved and now live` : "Application rejected");
       refreshStats(); go("applications");
     } catch (e) { flash(e.message); setBusy(false); }
+  }
+  const tradeOpts = (() => {
+    const m = { ...TRADES };
+    ((svcRes.data && svcRes.data.services) || []).forEach((x) => { if (x.active) m[x.key] = x.label; });
+    return Object.entries(m).sort((p, q) => p[1].localeCompare(q[1]));
+  })();
+  async function changeTrade(t) {
+    if (!t || t === a.trade) return;
+    setBusy(true);
+    try { await api(`/api/admin/applications/${id}/trade`, { method: "PATCH", token, body: { trade: t } }); flash("Trade changed"); res.reload(); }
+    catch (e) { flash(e.message); }
+    setBusy(false);
   }
   async function askInfo() {
     if (!note.trim()) return flash("Write what you need from the applicant in the note");
@@ -811,7 +824,7 @@ function ApplicationDetail({ token, id, go, flash, refreshStats, openImage }) {
               <div><label>Full name</label><b>{a.user.name}</b></div>
               <div><label>Phone</label><b>{a.phone || "—"}</b></div>
               <div><label>Email</label><b>{a.user.email}</b></div>
-              <div><label>Trade</label><b>{tradeLabel(a.trade)}</b></div>
+              <div><label>Trade</label>{pending ? <select value={a.trade} disabled={busy} onChange={(e) => changeTrade(e.target.value)}>{!tradeOpts.some((o) => o[0] === a.trade) && <option value={a.trade}>{tradeLabel(a.trade)}</option>}{tradeOpts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select> : <b>{tradeLabel(a.trade)}</b>}</div>
               <div><label>Location</label><b>{a.user.area || "—"}</b></div>
               <div><label>Social</label><b>{a.socialHandle || "—"}</b></div>
             </div>
